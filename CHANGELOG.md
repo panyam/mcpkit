@@ -7,6 +7,23 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.24] - 2026-11-30
+
+mcpkit v0.8.23 had no code changes after it, so this release only moves dependencies. Every module now builds against the new releases of servicekit, oneauth, massrelay, templar, s3gen and demokit. Each mcpkit module gets the same version, which keeps it in lockstep with the rest of the stack.
+
+### Dependencies
+
+- servicekit goes from v0.2.5 to v0.2.8 in the root module and every sub-module.
+- gocurrent goes from v0.1.3 to v0.1.4, and goutils from v0.1.13 to v0.1.16, in the root module and every sub-module.
+- oneauth goes from v0.3.19 to v0.3.26 in `ext/auth`, `experimental/ext/events` and its client and stores, `experimental/ext/rooms/massrelay`, `experimental/integrations/roomsevents`, `cmd/testclient`, `tests/e2e`, `tests/keycloak` and the auth and events examples.
+- massrelay goes from v0.3.7 to v0.3.10 in `experimental/ext/rooms/massrelay` and the lanternfall example.
+- In `experimental/ext/rooms/ts`, `@panyam/massrelay` moves to v0.3.10 and `@panyam/servicekit-client` moves to v0.2.8.
+- templar goes from v0.1.2 to v0.1.4 in the examples and `docs/site`.
+- demokit and demokit/notebook go from v0.0.33 to v0.0.34 in the examples.
+- s3gen goes from v0.1.6 to v0.1.9 in `docs/site`.
+
+Full notes: [docs/releases/v0.8.24.md](docs/releases/v0.8.24.md)
+
 ## [Unreleased]
 
 ## [0.8.23] - 2026-11-25
