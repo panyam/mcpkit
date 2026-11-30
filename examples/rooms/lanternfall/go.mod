@@ -1,6 +1,6 @@
 module github.com/panyam/mcpkit/examples/rooms/lanternfall
 
-go 1.26.11
+go 1.27.4
 
 replace (
 	github.com/panyam/mcpkit => ../../..
@@ -61,15 +61,15 @@ require (
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/muesli/termenv v0.16.0 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
-	github.com/panyam/demokit v0.0.33 // indirect
-	github.com/panyam/demokit/notebook v0.0.33 // indirect
-	github.com/panyam/gocurrent v0.1.3 // indirect
-	github.com/panyam/goutils v0.1.13 // indirect
-	github.com/panyam/massrelay v0.3.7 // indirect
+	github.com/panyam/demokit v0.0.34 // indirect
+	github.com/panyam/demokit/notebook v0.0.34 // indirect
+	github.com/panyam/gocurrent v0.1.4 // indirect
+	github.com/panyam/goutils v0.1.16 // indirect
+	github.com/panyam/massrelay v0.3.10 // indirect
 	github.com/panyam/mcpkit/ext/otel v0.6.0 // indirect
-	github.com/panyam/oneauth v0.3.19 // indirect
-	github.com/panyam/servicekit v0.2.5 // indirect
-	github.com/panyam/templar v0.1.2 // indirect
+	github.com/panyam/oneauth v0.3.26 // indirect
+	github.com/panyam/servicekit v0.2.8 // indirect
+	github.com/panyam/templar v0.1.4 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.1 // indirect
 	github.com/prometheus/client_golang v1.24.1 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
