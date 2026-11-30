@@ -2,6 +2,8 @@ module github.com/panyam/mcpkit
 
 go 1.26.11
 
+toolchain go1.27.4
+
 require (
 	github.com/invopop/jsonschema v0.14.0
 	github.com/panyam/gocurrent v0.1.4
