@@ -151,7 +151,7 @@ type PollResult struct {
 ## Webhook delivery
 
 - TTL-based soft state with automatic expiry (default 1h within the spec envelope [5min, 24h]; override via `WithWebhookTTL`; sub-minimum TTLs for tests/demos require `WithUnsafeWebhookTTLBypass`)
-- Retry with exponential backoff on 5xx (no retry on 4xx)
+- Retry with exponential backoff on 5xx (no retry on 4xx), capped by attempt count and elapsed window (`WithWebhookRetryPolicy`, `WithWebhookRetryPolicyFunc`; abandoned messages reach `WithWebhookOnDeliveryAbandoned`). Defaults and tuning are in [`DEPLOYMENT.md`](DEPLOYMENT.md#retry-and-backoff-timing)
 - Basic SSRF validation on callback URLs
 - Pluggable signature format (see below)
 - Pluggable subscription storage via `WithWebhookStore`, quota counts via `WithQuotaStore`, subscription-id routing via the `SubscriptionIndexStore` interface on `Config.SubscriptionIndex`, output delivery via `Config.Emitter` (default in-memory / local in all four; Postgres + Redis backends land in issues 630 / 634; multi-replica composition is `NewCompositeEmitter(local, yourPeerFanout)` and receive-side reuses `HTTPSource`). See [`STORAGE_SEAMS.md`](STORAGE_SEAMS.md) for the convention every seam in this package follows.

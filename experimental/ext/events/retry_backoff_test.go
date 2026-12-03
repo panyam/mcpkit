@@ -7,11 +7,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// withFastRetries shortens the delivery retry backoff from 500ms to 1ms, so
+// withFastRetries shortens the first delivery retry backoff from 500ms to 1ms, so
 // a test that drives failed deliveries waits milliseconds rather than 3.5s per
 // delivery. The retry count and the doubling stay as in production.
 func withFastRetries() WebhookOption {
-	return func(r *WebhookRegistry) { r.retryBackoff = time.Millisecond }
+	return func(r *WebhookRegistry) { r.retryPolicy.InitialBackoff = time.Millisecond }
 }
 
 // waitForLastError waits until the target under canonical records a delivery
