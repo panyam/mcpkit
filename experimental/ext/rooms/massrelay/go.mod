@@ -9,10 +9,10 @@ replace (
 
 require (
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
-	github.com/panyam/massrelay v0.3.10
+	github.com/panyam/massrelay v0.3.11
 	github.com/panyam/mcpkit v0.8.25
 	github.com/panyam/mcpkit/experimental/ext/rooms v0.8.25
-	github.com/panyam/servicekit v0.2.8
+	github.com/panyam/servicekit v0.2.9
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/time v0.16.0
 	google.golang.org/protobuf v1.36.12
@@ -34,8 +34,8 @@ require (
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/panyam/gocurrent v0.1.4 // indirect
-	github.com/panyam/goutils v0.1.16 // indirect
-	github.com/panyam/oneauth v0.3.26 // indirect
+	github.com/panyam/goutils v0.1.17 // indirect
+	github.com/panyam/oneauth v0.3.29 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.1 // indirect
 	github.com/prometheus/client_golang v1.24.1 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect

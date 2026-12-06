@@ -17,8 +17,8 @@ require (
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/panyam/gocurrent v0.1.4 // indirect
-	github.com/panyam/goutils v0.1.16 // indirect
-	github.com/panyam/servicekit v0.2.8 // indirect
+	github.com/panyam/goutils v0.1.17 // indirect
+	github.com/panyam/servicekit v0.2.9 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect

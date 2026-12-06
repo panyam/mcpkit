@@ -11,7 +11,7 @@ replace github.com/panyam/mcpkit/examples/common => ../common
 replace github.com/panyam/mcpkit/ext/otel => ../../ext/otel
 
 require (
-	github.com/panyam/demokit v0.0.34
+	github.com/panyam/demokit v0.0.35
 	github.com/panyam/mcpkit v0.8.25
 	github.com/panyam/mcpkit/examples/common v0.0.0-20260917230721-e154756d5e32
 	github.com/panyam/mcpkit/ext/skills v0.6.0
@@ -57,12 +57,12 @@ require (
 	github.com/muesli/ansi v0.0.0-20230316100256-276c6243b2f6 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect
 	github.com/muesli/termenv v0.16.0 // indirect
-	github.com/panyam/demokit/notebook v0.0.34 // indirect
+	github.com/panyam/demokit/notebook v0.0.35 // indirect
 	github.com/panyam/gocurrent v0.1.4 // indirect
-	github.com/panyam/goutils v0.1.16 // indirect
+	github.com/panyam/goutils v0.1.17 // indirect
 	github.com/panyam/mcpkit/ext/otel v0.6.0 // indirect
-	github.com/panyam/servicekit v0.2.8 // indirect
-	github.com/panyam/templar v0.1.4 // indirect
+	github.com/panyam/servicekit v0.2.9 // indirect
+	github.com/panyam/templar v0.1.5 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
 	github.com/xo/terminfo v1.2.0 // indirect

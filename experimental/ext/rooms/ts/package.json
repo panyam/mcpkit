@@ -32,8 +32,8 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.11.0",
-    "@panyam/massrelay": "^0.3.10",
-    "@panyam/servicekit-client": "^0.2.8"
+    "@panyam/massrelay": "^0.3.11",
+    "@panyam/servicekit-client": "^0.2.9"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.3.1",
