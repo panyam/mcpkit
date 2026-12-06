@@ -9,8 +9,8 @@ replace (
 )
 
 require (
-	github.com/panyam/mcpkit v0.8.25
-	github.com/panyam/mcpkit/experimental/ext/events v0.8.25
+	github.com/panyam/mcpkit v0.8.26
+	github.com/panyam/mcpkit/experimental/ext/events v0.8.26
 	github.com/panyam/mcpkit/experimental/ext/events/clients/go v0.6.0
 )
 

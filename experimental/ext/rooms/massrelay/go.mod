@@ -10,8 +10,8 @@ replace (
 require (
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 	github.com/panyam/massrelay v0.3.11
-	github.com/panyam/mcpkit v0.8.25
-	github.com/panyam/mcpkit/experimental/ext/rooms v0.8.25
+	github.com/panyam/mcpkit v0.8.26
+	github.com/panyam/mcpkit/experimental/ext/rooms v0.8.26
 	github.com/panyam/servicekit v0.2.9
 	github.com/stretchr/testify v1.12.1
 	golang.org/x/time v0.16.0

@@ -7,6 +7,20 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.26] - 2026-12-06
+
+This release only moves dependencies.
+
+### Dependencies
+
+- github.com/panyam/oneauth v0.3.26 -> v0.3.29
+- github.com/panyam/massrelay and @panyam/massrelay v0.3.10 -> v0.3.11
+- github.com/panyam/servicekit v0.2.9, and @panyam/servicekit-client to its new release
+- github.com/panyam/demokit and demokit/notebook v0.0.34 -> v0.0.35
+- github.com/panyam/goutils v0.1.17, s3gen v0.1.10, templar v0.1.5
+
+Full notes: [docs/releases/v0.8.26.md](docs/releases/v0.8.26.md)
+
 ## [v0.8.25] - 2026-11-30
 
 This release publishes `@panyam/mcpkit-rooms` to npm. The v0.8.24 publish and vulncheck failed, because CI ran Go 1.26.11 while the rooms module now needs Go 1.27.4 through massrelay. The Go code is the same as in v0.8.24.
