@@ -7,6 +7,18 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.27] - 2026-12-08
+
+This release only moves mcpkit onto oneauth v0.3.30 and massrelay v0.3.12.
+
+### Dependencies
+
+- github.com/panyam/oneauth v0.3.29 -> v0.3.30
+- github.com/panyam/massrelay v0.3.11 -> v0.3.12
+- @panyam/massrelay ^0.3.11 -> 0.3.12
+
+Full notes: [docs/releases/v0.8.27.md](docs/releases/v0.8.27.md)
+
 ## [v0.8.26] - 2026-12-06
 
 This release only moves dependencies.
