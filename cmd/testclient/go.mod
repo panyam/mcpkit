@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	github.com/panyam/mcpkit v0.8.26
 	github.com/panyam/mcpkit/ext/auth v0.8.26
-	github.com/panyam/oneauth v0.3.29
+	github.com/panyam/oneauth v0.3.30
 )
 
 require (

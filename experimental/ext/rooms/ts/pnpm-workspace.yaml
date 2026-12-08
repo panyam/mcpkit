@@ -5,6 +5,6 @@
 # (0.1.9, then 0.1.11). Nothing else is exempt.
 minimumReleaseAgeExclude:
   - '@panyam/servicekit-client@0.2.8 || 0.2.9'
-  - '@panyam/massrelay@0.3.10 || 0.3.11'
+  - '@panyam/massrelay@0.3.10 || 0.3.11 || 0.3.12'
   - "@panyam/massrelay"
   - "@panyam/servicekit-client"

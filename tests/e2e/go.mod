@@ -13,7 +13,7 @@ require (
 	github.com/panyam/mcpkit v0.8.26
 	github.com/panyam/mcpkit/ext/auth v0.0.0
 	github.com/panyam/mcpkit/ext/ui v0.0.0
-	github.com/panyam/oneauth v0.3.29
+	github.com/panyam/oneauth v0.3.30
 	github.com/stretchr/testify v1.12.1
 )
 

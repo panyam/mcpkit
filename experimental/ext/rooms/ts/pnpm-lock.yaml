@@ -12,8 +12,8 @@ importers:
         specifier: ^2.11.0
         version: 2.16.0
       '@panyam/massrelay':
-        specifier: ^0.3.11
-        version: 0.3.11(@bufbuild/protobuf@2.16.0)(@panyam/servicekit-client@0.2.9)
+        specifier: ^0.3.12
+        version: 0.3.12(@bufbuild/protobuf@2.16.0)(@panyam/servicekit-client@0.2.9)
       '@panyam/servicekit-client':
         specifier: ^0.2.9
         version: 0.2.9
@@ -120,11 +120,11 @@ packages:
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
 
-  '@panyam/massrelay@0.3.11':
-    resolution: {integrity: sha512-AW79TIutGmj1pqQppkSIeeRLq9mjBIXeNLcPw6lPuEJbRDu+mwjTk2fu/YhKL90XVQNmdf2hkhdUlUMgG3yTNA==}
+  '@panyam/massrelay@0.3.12':
+    resolution: {integrity: sha512-sD8oy5xrrxFVrFFNot4uzwVzTi2yrsZ5gZ8vl2WJyyUQZ2pt2x3TVWXjQCbPHTadnig2D9QBU6OubEyRgRjeyA==}
     peerDependencies:
       '@bufbuild/protobuf': ^2.0.0
-      '@panyam/servicekit-client': ^0.0.7 || ^0.1.9 || ^0.2.0
+      '@panyam/servicekit-client': ^0.2.9
 
   '@panyam/servicekit-client@0.2.9':
     resolution: {integrity: sha512-vH+nNzCPLPZQNfMydtbGEItyotxg+qR14FODhvpqjK+nn0GuK6RHpNfS1/KqRkIBHPSYf58aQbr6M1YFD39YsA==}
@@ -852,7 +852,7 @@ snapshots:
 
   '@oxc-project/types@0.154.0': {}
 
-  '@panyam/massrelay@0.3.11(@bufbuild/protobuf@2.16.0)(@panyam/servicekit-client@0.2.9)':
+  '@panyam/massrelay@0.3.12(@bufbuild/protobuf@2.16.0)(@panyam/servicekit-client@0.2.9)':
     dependencies:
       '@bufbuild/protobuf': 2.16.0
       '@panyam/servicekit-client': 0.2.9

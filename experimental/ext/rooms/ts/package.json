@@ -32,7 +32,7 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.11.0",
-    "@panyam/massrelay": "^0.3.11",
+    "@panyam/massrelay": "^0.3.12",
     "@panyam/servicekit-client": "^0.2.9"
   },
   "devDependencies": {
