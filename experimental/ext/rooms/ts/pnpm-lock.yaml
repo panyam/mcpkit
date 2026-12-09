@@ -12,11 +12,11 @@ importers:
         specifier: ^2.11.0
         version: 2.16.0
       '@panyam/massrelay':
-        specifier: ^0.3.12
-        version: 0.3.12(@bufbuild/protobuf@2.16.0)(@panyam/servicekit-client@0.2.9)
+        specifier: ^0.3.13
+        version: 0.3.13(@bufbuild/protobuf@2.16.0)(@panyam/servicekit-client@0.2.10)
       '@panyam/servicekit-client':
-        specifier: ^0.2.9
-        version: 0.2.9
+        specifier: ^0.2.10
+        version: 0.2.10
     devDependencies:
       '@modelcontextprotocol/client':
         specifier: ^2.3.1
@@ -120,14 +120,14 @@ packages:
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
 
-  '@panyam/massrelay@0.3.12':
-    resolution: {integrity: sha512-sD8oy5xrrxFVrFFNot4uzwVzTi2yrsZ5gZ8vl2WJyyUQZ2pt2x3TVWXjQCbPHTadnig2D9QBU6OubEyRgRjeyA==}
+  '@panyam/massrelay@0.3.13':
+    resolution: {integrity: sha512-bmTRJicS0ipdAJV0zuE5C/qeYEWCq8lQ6q3eXlqumTZjdaGcr3l5sIdhQG5y9fVEsyGxyEcFWYfEP9juVshsnw==}
     peerDependencies:
       '@bufbuild/protobuf': ^2.0.0
       '@panyam/servicekit-client': ^0.2.9
 
-  '@panyam/servicekit-client@0.2.9':
-    resolution: {integrity: sha512-vH+nNzCPLPZQNfMydtbGEItyotxg+qR14FODhvpqjK+nn0GuK6RHpNfS1/KqRkIBHPSYf58aQbr6M1YFD39YsA==}
+  '@panyam/servicekit-client@0.2.10':
+    resolution: {integrity: sha512-UmjpCiDJim8NJXVrEl4mDR0uHCmUEX3880h7oHIih8vBdc3i9Xq9YhaUgcdkMxqG4wvRjsJ1hHP2Svw/W3S7Xg==}
     engines: {node: '>=16.0.0'}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
@@ -852,12 +852,12 @@ snapshots:
 
   '@oxc-project/types@0.154.0': {}
 
-  '@panyam/massrelay@0.3.12(@bufbuild/protobuf@2.16.0)(@panyam/servicekit-client@0.2.9)':
+  '@panyam/massrelay@0.3.13(@bufbuild/protobuf@2.16.0)(@panyam/servicekit-client@0.2.10)':
     dependencies:
       '@bufbuild/protobuf': 2.16.0
-      '@panyam/servicekit-client': 0.2.9
+      '@panyam/servicekit-client': 0.2.10
 
-  '@panyam/servicekit-client@0.2.9': {}
+  '@panyam/servicekit-client@0.2.10': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.14':
     optional: true
