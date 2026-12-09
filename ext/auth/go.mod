@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/panyam/gocurrent v0.1.5
-	github.com/panyam/mcpkit v0.8.27
+	github.com/panyam/mcpkit v0.8.28
 	github.com/panyam/oneauth v0.4.0
 	github.com/stretchr/testify v1.12.1
 	go.opentelemetry.io/otel/sdk v1.47.0

@@ -55,8 +55,8 @@ require (
 	github.com/panyam/demokit/notebook v0.0.36 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
-	github.com/panyam/mcpkit v0.8.27 // indirect
-	github.com/panyam/mcpkit/experimental/ext/events v0.8.27 // indirect
+	github.com/panyam/mcpkit v0.8.28 // indirect
+	github.com/panyam/mcpkit/experimental/ext/events v0.8.28 // indirect
 	github.com/panyam/mcpkit/ext/otel v0.6.0 // indirect
 	github.com/panyam/oneauth v0.4.0 // indirect
 	github.com/panyam/servicekit v0.2.10 // indirect

@@ -7,6 +7,24 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.28] - 2026-12-09
+
+A dependency-only release that picks up new versions of its dependencies.
+
+Dependencies
+- github.com/panyam/gocurrent v0.1.4 -> v0.1.5
+- github.com/panyam/servicekit v0.2.9 -> v0.2.10
+- github.com/panyam/oneauth v0.3.30 -> v0.4.0 (a pre-1.0 minor jump)
+- github.com/panyam/demokit v0.0.35 -> v0.0.36
+- github.com/panyam/demokit/notebook v0.0.35 -> v0.0.36
+- github.com/panyam/templar v0.1.5 -> v0.1.7
+- github.com/panyam/massrelay v0.3.12 -> v0.3.13
+- github.com/panyam/s3gen v0.1.10 -> v0.1.11
+- @panyam/massrelay ^0.3.12 -> v0.3.13
+- @panyam/servicekit-client ^0.2.9 -> v0.2.10
+
+Full notes: [docs/releases/v0.8.28.md](docs/releases/v0.8.28.md)
+
 ## [v0.8.27] - 2026-12-08
 
 This release only moves mcpkit onto oneauth v0.3.30 and massrelay v0.3.12.

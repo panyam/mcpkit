@@ -3,7 +3,7 @@ module github.com/panyam/mcpkit/ext/tasks
 go 1.26.11
 
 require (
-	github.com/panyam/mcpkit v0.8.27
+	github.com/panyam/mcpkit v0.8.28
 	github.com/stretchr/testify v1.12.1
 )
 
