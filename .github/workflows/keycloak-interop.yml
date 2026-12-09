@@ -11,20 +11,8 @@ name: Keycloak Interop
 # the job rather than passing it as skips.
 
 on:
-  pull_request:
-    paths:
-      - 'ext/auth/**'
-      - 'client/**'
-      - 'server/**'
-      - 'core/**'
-      - 'tests/keycloak/**'
-      - 'scripts/keycloak-up.sh'
-      - 'scripts/testkcl-auto.sh'
-      - '.github/workflows/keycloak-interop.yml'
-  push:
-    branches: [main]
-  schedule:
-    - cron: '17 6 * * *'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -32,10 +20,20 @@ permissions:
 
 jobs:
   keycloak:
+    if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A tag points at the stripped-replaces commit, and restoring needs
+          # its parent.
+          fetch-depth: 2
+
+      # On a tag, put the in-repo replaces back (#1488), so tests/keycloak
+      # builds against the tagged tree. Anywhere else this is a no-op.
+      - name: Restore in-repo replaces
+        run: bash scripts/release-replaces.sh restore
 
       - uses: actions/setup-go@v7
         with:

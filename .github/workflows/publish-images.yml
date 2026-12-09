@@ -10,14 +10,15 @@
 #   mcpkit-events-keycloak   stock Keycloak with the three demo realms baked in,
 #                            needed only by the stack's `auth` profile
 #
-# Triggers on a version tag and on manual dispatch. Not on every push to main:
+# Triggers on a release tag and on manual dispatch. Prerelease tags such as
+# v1.2.3-dev.1 are skipped. Not on every push to main:
 # these are demo artifacts, and a moving `latest` under people testing against
 # us is worse than a stale one.
 name: Publish images
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '!v*-*']
   workflow_dispatch:
     inputs:
       tag:

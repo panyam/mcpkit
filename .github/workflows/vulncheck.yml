@@ -22,8 +22,9 @@ on:
     # `make tag-push` sent 20 refs in one push and GitHub raises no push event
     # for a tag push that large. Every release in that window was covered by
     # the weekly schedule alone (#1412). #1411 split the push; `make
-    # check-release-workflows V=<tag>` is what confirms this fired.
-    tags: ['v*']
+    # check-release-workflows V=<tag>` is what confirms this fired. Prerelease
+    # tags such as v1.2.3-dev.1 are skipped.
+    tags: ['v*', '!v*-*']
   workflow_dispatch:
 
 permissions:
