@@ -30,8 +30,8 @@ leaves it unset, and every test skips when Keycloak isn't there.
 
 ## In CI
 
-`.github/workflows/keycloak-interop.yml` runs `make testkcl-auto` on PRs that touch `ext/auth`,
-`client`, `server`, `core` or this suite, on pushes to `main`, nightly, and on manual dispatch.
+`.github/workflows/keycloak-interop.yml` runs `make testkcl-auto` when a release is published,
+skipping prereleases, and on manual dispatch.
 `make check-kcl-guards`, part of the main `test` job, self-tests the two guards above without
 Docker.
 

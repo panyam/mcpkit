@@ -55,8 +55,9 @@ def tag_triggered_workflows(sources: dict[str, str], tag: str) -> list[str]:
     """Which of these workflows claim to fire on `tag`.
 
     `sources` maps a workflow filename to its YAML text. A workflow qualifies
-    when some pattern under `on.push.tags` matches the tag and no pattern under
-    `on.push.tags-ignore` does.
+    when the `on.push.tags` filter matches the tag and no pattern under
+    `on.push.tags-ignore` does. A `!` pattern in `tags` excludes the tags it
+    matches, as on GitHub.
     """
     matched = []
     for name, text in sources.items():
@@ -69,7 +70,13 @@ def tag_triggered_workflows(sources: dict[str, str], tag: str) -> list[str]:
             continue
         if any(fnmatch.fnmatch(tag, p) for p in as_patterns(push.get("tags-ignore"))):
             continue
-        if any(fnmatch.fnmatch(tag, p) for p in as_patterns(push.get("tags"))):
+        hit = False
+        for p in as_patterns(push.get("tags")):
+            if p.startswith("!"):
+                hit = hit and not fnmatch.fnmatch(tag, p[1:])
+            elif fnmatch.fnmatch(tag, p):
+                hit = True
+        if hit:
             matched.append(name)
     return sorted(matched)
 
@@ -210,6 +217,18 @@ SELFTEST_DISCOVERY = [
     (
         "tags: ['v*'] matches a version tag",
         {"vulncheck.yml": "on:\n  push:\n    tags: ['v*']\n"},
+        "v0.6.0",
+        ["vulncheck.yml"],
+    ),
+    (
+        "a ! pattern excludes a prerelease tag",
+        {"vulncheck.yml": "on:\n  push:\n    tags: ['v*', '!v*-*']\n"},
+        "v0.6.0-dev.1",
+        [],
+    ),
+    (
+        "a ! pattern leaves a release tag in",
+        {"vulncheck.yml": "on:\n  push:\n    tags: ['v*', '!v*-*']\n"},
         "v0.6.0",
         ["vulncheck.yml"],
     ),

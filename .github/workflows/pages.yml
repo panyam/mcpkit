@@ -1,39 +1,8 @@
 name: Pages
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-    paths:
-      - 'docs/site/**'
-      - 'docs/**.md'
-      - 'core/README.md'
-      - 'server/README.md'
-      - 'client/README.md'
-      - 'ext/auth/docs/DESIGN.md'
-      - 'ext/tasks/README.md'
-      - 'CONFORMANCE.md'
-      - 'conformance/UPSTREAM_AUDIT.md'
-      - 'conformance/FIXTURE_AUDIT.md'
-      - 'conformance/EXTERNAL_CHECKER.md'
-      - 'conformance/apps/COMPAT.md'
-      # Examples gallery (issue 508 on-ramp): READMEs + generated WALKTHROUGH.md
-      # feed the per-example pages; bundle/ demokit trace players are re-mirrored
-      # by collect_walkthroughs.py on every build.
-      - 'examples/**/*.md'
-      - 'examples/**/bundle/**'
-      # Browser builds of the examples, published under /try/ (#1712), and
-      # the mcp/ packages they serve (#1714).
-      - 'examples/**/web/**'
-      - 'examples/**/mcp/**'
-      - 'server/worker_js.go'
-      - 'scripts/collect_web_examples.sh'
-      - 'scripts/build-example-wasm.sh'
-      - 'scripts/web_examples_index.py'
-      # Tutorials / concepts track.
-      - 'tutorials/**/*.md'
-      - '.github/workflows/pages.yml'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -45,13 +14,23 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
     runs-on: ubuntu-latest
-    # A starved queue should fail fast and be retried, not block a merge for
+    # A starved queue should fail fast and be retried, not hang for
     # hours. This job was cancelled after 1h45m on PR 1234 without ever being
     # assigned a runner (zero steps recorded).
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A tag points at the stripped-replaces commit, and restoring needs
+          # its parent.
+          fetch-depth: 2
+
+      # On a tag, put the in-repo replaces back (#1488), so the examples
+      # build against the tagged tree. Anywhere else this is a no-op.
+      - name: Restore in-repo replaces
+        run: bash scripts/release-replaces.sh restore
 
       - uses: actions/setup-go@v7
         with:
@@ -112,7 +91,7 @@ jobs:
           retention-days: 7
 
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'release' || github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     steps:
