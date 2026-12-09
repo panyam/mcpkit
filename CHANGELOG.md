@@ -7,6 +7,17 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.29] - 2026-12-09
+
+A dependency-only release that picks up new versions of its dependencies.
+
+Dependencies
+- github.com/panyam/oneauth v0.4.0 -> v0.4.1
+- github.com/panyam/massrelay v0.3.13 -> v0.3.14
+- @panyam/massrelay ^0.3.13 -> v0.3.14
+
+Full notes: [docs/releases/v0.8.29.md](docs/releases/v0.8.29.md)
+
 ## [v0.8.28] - 2026-12-09
 
 A dependency-only release that picks up new versions of its dependencies.

@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/panyam/demokit v0.0.36
-	github.com/panyam/mcpkit v0.8.28
+	github.com/panyam/mcpkit v0.8.29
 	github.com/panyam/mcpkit/examples/common v0.0.0-20260917230721-e154756d5e32
 	github.com/panyam/mcpkit/ext/auth v0.6.0
 	github.com/panyam/oneauth v0.4.1

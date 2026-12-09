@@ -44,8 +44,8 @@ require (
 	github.com/panyam/demokit/notebook v0.0.36 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
-	github.com/panyam/mcpkit v0.8.28 // indirect
-	github.com/panyam/mcpkit/ext/otel v0.8.28 // indirect
+	github.com/panyam/mcpkit v0.8.29 // indirect
+	github.com/panyam/mcpkit/ext/otel v0.8.29 // indirect
 	github.com/panyam/servicekit v0.2.10 // indirect
 	github.com/panyam/templar v0.1.7 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.1 // indirect
