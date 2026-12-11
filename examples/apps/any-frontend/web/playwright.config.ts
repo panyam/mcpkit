@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 18790;
+// scripts/ci.sh sets E2E_PORT to a free port, so two runs can sit side by side.
+const PORT = Number(process.env.E2E_PORT) || 18790;
 
 export default defineConfig({
   testDir: "tests",
@@ -11,7 +12,7 @@ export default defineConfig({
     command: `go run . -addr :${PORT}`,
     cwd: "..",
     url: `http://localhost:${PORT}/host`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: !process.env.CI && !process.env.E2E_PORT,
     timeout: 180_000,
   },
   // CI sets CHROME_PATH to the runner's Chrome (#1742). Unset, Playwright

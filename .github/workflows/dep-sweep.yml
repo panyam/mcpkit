@@ -1,3 +1,4 @@
+# local-ci: github-only. A monthly job that pushes a branch and opens a PR with GITHUB_TOKEN.
 name: Dependency Sweep
 
 # Monthly repo-wide dependency update, opened as ONE pull request.

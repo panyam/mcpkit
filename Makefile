@@ -400,7 +400,17 @@ audit: vulncheck verify-submodule-deps ## Full security audit: dependency vulns 
 # CI (what GitHub Actions runs)
 # =============================================================================
 
-ci: test vet verify-submodule-deps ## Run tests + vet + sub-module go.mod verification (CI pipeline)
+# Each job in .github/workflows/test.yml sets up tools and runs one ci-<group>, named after the
+# job. make ci runs every group (scripts/ci.sh, panyam/ci-actions local-ci).
+CI_GROUPS := test test-auth examples-build examples-test tagged-modules release-rehearsal test-ui \
+	test-events test-rooms test-agents apps-any-frontend rooms-aipage web-examples \
+	conformance-report apps-compat-report
+
+ci: ## Run every CI group, the same commands GitHub's Test workflow runs
+	@bash scripts/ci.sh all
+
+$(addprefix ci-,$(CI_GROUPS)): ## Run one CI group (scripts/ci.sh)
+	@bash scripts/ci.sh $(@:ci-%=%)
 
 ci-full: test-race vet lint audit ## Full CI: race detection, vet, lint, security audit
 
@@ -460,6 +470,12 @@ tag-push: ## Tag and push in one step (usage: make tag-push V=v0.0.11)
 	@$(MAKE) tag V=$(V)
 	@V="$(V)" ./scripts/tag-push.sh
 
+# devci runs this after a green run on main, in a worktree detached at that commit. It tags
+# the next patch version without a GitHub release; `dagbump publish` makes the release later.
+# The flags are in dagbump's README, "Staged releases".
+tag-next:
+	go run github.com/panyam/devloop/cmd/dagbump@v0.8.4 release --next-patch --no-github-release --allow-lagging --branch $(LOCAL_CI_BRANCH)
+
 # ---------------------------------------------------------------------------
 # Agent SDK release (STAGED, not part of a protocol release, not run today)
 #
@@ -471,8 +487,14 @@ tag-push: ## Tag and push in one step (usage: make tag-push V=v0.0.11)
 setup-tools: ## Install development tools
 	@./scripts/setup-tools.sh
 
-setup-hooks: ## Install git hooks (pre-push runs tests; pre-commit rejects compiled binaries)
+setup-hooks: hooks ## Install git hooks (local-ci's pre-push runs make prepush; pre-commit rejects compiled binaries)
 	@./scripts/setup-hooks.sh
+
+hooks: ## Install local-ci's pre-push hook, which runs make prepush, or make ci when the repo's CI_MODE is local
+	scripts/local-ci install-hook
+
+prepush: ## What the pre-push hook runs while CI runs on GitHub: sub-module go.mod checks and the core module tests
+	@bash scripts/pre-push-hook.sh
 
 check-no-binaries: ## CI gate — fail if any tracked file is a compiled executable
 	@./scripts/check-no-binaries.sh
@@ -526,5 +548,5 @@ setup: setup-tools setup-hooks ## Full development setup
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-.PHONY: build test test-wasm test-web-examples test-examples test-race test-v cover cover-html cover-func cover-all test-auth test-ui test-skills test-mcpskills build-mcpskills test-mcpskills-walkthrough test-protogen test-e2e test-experimental test-apps-playwright test-apps-playwright-docker test-apps-playwright-all test-apps-playwright-docker-all refresh-visual-gallery release-audit-apps demo-app demo-upstream testkcl testkcl-auto testall test-report smoke smoke-wire verify-dual testconfall testconf testconfauth testconf-client testconf-tasks testconf-tasks-v2 testconf-mrtr testconf-file-inputs testconf-auth-server testconf-elicitation testconf-skills testconf-events testconf-events-client conf-events-setup conf-pending-setup testconf-agents conf-agents-setup testconf-groups conf-groups-setup conf-skills-setup exercise-aipage exercise-events exercise-web-examples exercise-wire exercise-disclosure exercise-server-card conf-events-remote testconf-stateless testconf-upstream-audit testconf-external-checker refresh-conformance check-conformance-stale check-local-suites-stale check-conf-fixture-guards check-kcl-guards check-rooms-ts-version check-snippets check-examples-build check-example-tests-listed check-dep-consistency check-tagged-modules check-tag-set check-dependabot-dirs update-dep-baseline dep-sweep check-auth-markers refresh-apps-compat-report check-apps-compat-stale vet lint vulncheck seccheck secrets verify-submodule-deps verify-submodule-deps-resolve audit ci ci-full serve serve-streamable serve-both tidy tidy-all bump-root collect-walkthroughs ghbuild ghserve ghdeploy tag tag-push check-install release-publish rehearse-release setup-tools setup-hooks setup upkcl downkcl kcllogs build-bridge help
+.PHONY: build test test-wasm test-web-examples test-examples test-race test-v cover cover-html cover-func cover-all test-auth test-ui test-skills test-mcpskills build-mcpskills test-mcpskills-walkthrough test-protogen test-e2e test-experimental test-apps-playwright test-apps-playwright-docker test-apps-playwright-all test-apps-playwright-docker-all refresh-visual-gallery release-audit-apps demo-app demo-upstream testkcl testkcl-auto testall test-report smoke smoke-wire verify-dual testconfall testconf testconfauth testconf-client testconf-tasks testconf-tasks-v2 testconf-mrtr testconf-file-inputs testconf-auth-server testconf-elicitation testconf-skills testconf-events testconf-events-client conf-events-setup conf-pending-setup testconf-agents conf-agents-setup testconf-groups conf-groups-setup conf-skills-setup exercise-aipage exercise-events exercise-web-examples exercise-wire exercise-disclosure exercise-server-card conf-events-remote testconf-stateless testconf-upstream-audit testconf-external-checker refresh-conformance check-conformance-stale check-local-suites-stale check-conf-fixture-guards check-kcl-guards check-rooms-ts-version check-snippets check-examples-build check-example-tests-listed check-dep-consistency check-tagged-modules check-tag-set check-dependabot-dirs update-dep-baseline dep-sweep check-auth-markers refresh-apps-compat-report check-apps-compat-stale vet lint vulncheck seccheck secrets verify-submodule-deps verify-submodule-deps-resolve audit ci $(addprefix ci-,$(CI_GROUPS)) ci-full serve serve-streamable serve-both tidy tidy-all bump-root collect-walkthroughs ghbuild ghserve ghdeploy tag tag-push tag-next check-install hooks prepush release-publish rehearse-release setup-tools setup-hooks setup upkcl downkcl kcllogs build-bridge help
 .DEFAULT_GOAL := help

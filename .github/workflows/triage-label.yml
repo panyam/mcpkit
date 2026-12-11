@@ -1,3 +1,4 @@
+# local-ci: github-only. Labels new issues through the GitHub API.
 name: Triage label
 
 # The SDK tiering system measures issue-triage speed as time from issue

@@ -16,12 +16,18 @@ examples, docs, and new SEP implementations) are all welcome.
 ```bash
 git clone https://github.com/panyam/mcpkit
 cd mcpkit
-just setup-hooks   # recommended — see below
+make setup-hooks   # recommended — see below
 just test          # core/server/client/testutil unit tests
 ```
 
-`just setup-hooks` installs two hooks. `pre-push` runs the test suite.
-`pre-commit` rejects compiled executables and files over 5 MB.
+`make setup-hooks` installs two hooks. `pre-push` is local-ci's hook
+(`make hooks`), and runs `make prepush`: the sub-module go.mod check and the
+core module tests. `pre-commit` rejects compiled executables and files over 5 MB.
+
+CI runs on panyam/ci-actions' local-ci. `make ci` runs every CI group from
+`scripts/ci.sh`, and `make ci-<group>` runs one, such as `make ci-test-rooms`.
+Each job in `.github/workflows/test.yml` sets up tools and runs one
+`make ci-<group>`, so a laptop and GitHub run the same commands.
 
 The pre-commit hook is worth installing. A bare `go build` in a module
 directory drops an executable named after that directory, with no extension,

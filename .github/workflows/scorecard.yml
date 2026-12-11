@@ -1,3 +1,4 @@
+# local-ci: github-only. OpenSSF Scorecard publishes its results with GitHub's OIDC token.
 name: Scorecard
 
 on:

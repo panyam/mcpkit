@@ -1,3 +1,4 @@
+# local-ci: github-only. A weekly and release-time scan that files an issue when it fails.
 name: Vulncheck
 
 # Deliberately NOT on pull_request or push-to-main.

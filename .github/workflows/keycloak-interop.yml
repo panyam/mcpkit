@@ -1,3 +1,4 @@
+# local-ci: github-only. Runs on published releases only, against a Keycloak container. make testkcl-auto runs the same suite locally.
 name: Keycloak Interop
 
 # The 19 tests in tests/keycloak against a real Keycloak realm. They guard

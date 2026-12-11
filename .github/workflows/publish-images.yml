@@ -1,3 +1,4 @@
+# local-ci: github-only. Pushes images to ghcr.io with GITHUB_TOKEN on a published release.
 # Publishes the container images the standalone events stack pulls.
 #
 # examples/whole-enchilada/events/events-stack.yaml is meant to be curl'd and
@@ -10,15 +11,17 @@
 #   mcpkit-events-keycloak   stock Keycloak with the three demo realms baked in,
 #                            needed only by the stack's `auth` profile
 #
-# Triggers on a release tag and on manual dispatch. Prerelease tags such as
-# v1.2.3-dev.1 are skipped. Not on every push to main:
+# Triggers on a published GitHub release and on manual dispatch. Prereleases
+# such as v1.2.3-dev.1 are skipped. Not on every push to main:
 # these are demo artifacts, and a moving `latest` under people testing against
-# us is worse than a stale one.
+# us is worse than a stale one. A release run checks out the release's tag,
+# and github.ref is refs/tags/<tag>, so `type=ref,event=tag` below tags the
+# image with it.
 name: Publish images
 
 on:
-  push:
-    tags: ['v*', '!v*-*']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       tag:
@@ -32,6 +35,7 @@ permissions:
 
 jobs:
   publish:
+    if: ${{ github.event_name != 'release' || !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -54,7 +58,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A tag push publishes both the version and `latest`; a manual run
+      # A release publishes both the version and `latest`; a manual run
       # publishes whatever the operator typed. `type=raw` rather than
       # `type=semver` because the events demo is not on the library's release
       # train and its tags need not parse as semver.

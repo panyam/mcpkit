@@ -57,7 +57,7 @@ for entry in $TESTED_ELSEWHERE; do
     fi
     # experimental/scripts reach their modules through $EXPERIMENTAL_DIR, so
     # match the path below experimental/, ending at a quote, space or line end.
-    if ! grep -rqE "${mod#experimental/}([\"' ]|$)" .github/workflows experimental/scripts ext/ui/scripts; then
+    if ! grep -rqE "${mod#experimental/}([\"' ]|$)" .github/workflows scripts/ci.sh experimental/scripts ext/ui/scripts; then
         fail "TESTED_ELSEWHERE says $job tests $mod, but no workflow or script names $mod"
         continue
     fi

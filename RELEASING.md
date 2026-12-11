@@ -82,9 +82,11 @@ From a green `main`:
    GOPROXY=direct GOFLAGS=-mod=mod go list -m github.com/panyam/mcpkit/ext/tasks@<version>
    ```
    For a pre-release, also confirm `@latest` still returns the stable tag.
-   The tag also publishes `@panyam/mcpkit-rooms` to npm through
-   `publish-npm-rooms.yml`, which `check-release-workflows` now counts. See
-   § npm below for the one-time setup.
+   The GitHub Release (step 5) publishes `@panyam/mcpkit-rooms` to npm
+   through `publish-npm-rooms.yml`, and the event-server images through
+   `publish-images.yml`. Both run on `release: published`, after the
+   Release exists, so `check-release-workflows` doesn't wait for them. Check
+   their runs after step 5. See § npm below for the one-time setup.
 5. **Publish.** `make release-publish V=<version>` runs three steps and stops
    at the first failure. The GitHub Release exists only if the first two pass.
    - `check-release-workflows --wait` polls until every tag-triggered workflow
@@ -105,7 +107,7 @@ From a green `main`:
 
 ## npm: `@panyam/mcpkit-rooms`
 
-The room bridge's page client (`experimental/ext/rooms/ts`) is published on every release tag by
+The room bridge's page client (`experimental/ext/rooms/ts`) is published on every published GitHub release by
 `.github/workflows/publish-npm-rooms.yml`, at the release's version, through servicekit's shared
 workflow with npm trusted publishing (no token). `scripts/rooms-ts-version.sh check` fails CI when
 the package's version drifts from the rooms module's mcpkit pin, and fails the publish when the tag
