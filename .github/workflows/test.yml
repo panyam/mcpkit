@@ -339,7 +339,7 @@ jobs:
       # Its own Go cache, as the test job explains, so go-cache is off. The
       # cache key uses the root go.mod's hash in place of setup-go's version
       # string, which the composite action does not pass on.
-      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
+      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.13
         with:
           go-cache: false
           pnpm-version: 12.4.1
@@ -378,7 +378,7 @@ jobs:
       # Its own Go cache, as the test job explains, so go-cache is off. The
       # cache key uses the root go.mod's hash in place of setup-go's version
       # string, which the composite action does not pass on.
-      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
+      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.13
         with:
           go-cache: false
           pnpm-version: 12.4.1
@@ -418,7 +418,7 @@ jobs:
       # Its own Go cache, as the test job explains, so go-cache is off. The
       # cache key uses the root go.mod's hash in place of setup-go's version
       # string, which the composite action does not pass on.
-      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
+      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.13
         with:
           go-cache: false
           pnpm-version: 12.4.1
@@ -437,7 +437,7 @@ jobs:
 
       # Points Playwright at the runner's Chrome through CHROME_PATH, so no
       # apt-get (#1742).
-      - uses: panyam/ci-actions/setup-browser@v0.1.2
+      - uses: panyam/ci-actions/setup-browser@v0.1.13
         with:
           working-directory: examples/apps/any-frontend/web
 
@@ -464,7 +464,7 @@ jobs:
       # Its own Go cache, as the test job explains, so go-cache is off. The
       # cache key uses the root go.mod's hash in place of setup-go's version
       # string, which the composite action does not pass on.
-      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
+      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.13
         with:
           go-cache: false
           pnpm-version: 12.4.1
@@ -483,7 +483,7 @@ jobs:
 
       # Points Playwright at the runner's Chrome through CHROME_PATH, so no
       # apt-get (#1742).
-      - uses: panyam/ci-actions/setup-browser@v0.1.2
+      - uses: panyam/ci-actions/setup-browser@v0.1.13
         with:
           working-directory: examples/rooms/lanternfall/web
 
@@ -508,7 +508,7 @@ jobs:
       # Its own Go cache, as the test job explains, so go-cache is off. The
       # cache key uses the root go.mod's hash in place of setup-go's version
       # string, which the composite action does not pass on.
-      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
+      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.13
         with:
           go-cache: false
           pnpm-version: 12.4.1
@@ -527,7 +527,7 @@ jobs:
 
       # Points Playwright at the runner's Chrome through CHROME_PATH, so no
       # apt-get (#1742).
-      - uses: panyam/ci-actions/setup-browser@v0.1.2
+      - uses: panyam/ci-actions/setup-browser@v0.1.13
         with:
           working-directory: tests/web-examples
 
@@ -562,7 +562,7 @@ jobs:
       # Its own Go cache, as the test job explains, so go-cache is off. The
       # cache key uses the root go.mod's hash in place of setup-go's version
       # string, which the composite action does not pass on.
-      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
+      - uses: panyam/ci-actions/setup-go-pnpm@v0.1.13
         with:
           go-cache: false
           pnpm-version: 12.4.1
