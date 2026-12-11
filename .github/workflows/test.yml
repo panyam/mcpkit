@@ -56,6 +56,12 @@ jobs:
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
 
+      # scripts/local-ci check-workflows, the group's first step, compares the
+      # pnpm and Node majors the workflows set up with the ones on the machine.
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.4.1
+
       - uses: actions/setup-node@v7
         with:
           node-version: '22'
