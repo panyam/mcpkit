@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
-const PORT = 18791;
+// scripts/ci.sh sets E2E_PORT to a free port, so two runs can sit side by side.
+const PORT = Number(process.env.E2E_PORT) || 18791;
 
 // scripts/test-web-examples.sh fills .site/try/<example>/ with the same files
 // the docs site publishes, so the pages load from the same paths here.
