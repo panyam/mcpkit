@@ -1,3 +1,4 @@
+# local-ci: github-only. CodeQL uploads SARIF to code scanning, which needs security-events: write, and runs on releases only.
 name: CodeQL
 
 # Runs on a published release and on manual dispatch. Prerelease tags are

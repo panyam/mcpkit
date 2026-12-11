@@ -15,8 +15,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Each job sets up tools and runs one `make ci-<group>` from scripts/ci.sh,
+# named after the job. `make ci` runs every group on a laptop (panyam/ci-actions
+# local-ci), and `scripts/local-ci check-workflows`, run by the test group,
+# fails if a step here runs anything else. Jobs skip when the repo's CI_MODE
+# variable is local, except for a PR from a fork.
 jobs:
+  # The fast gates (binaries, extension isolation, recipe complexity, the
+  # release, conformance-fixture, Keycloak and pin self-tests), unit and
+  # js/wasm tests, vet, the dependency and tag-set checks, and the conformance
+  # suite against cmd/testserver.
   test:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -50,98 +60,7 @@ jobs:
         with:
           node-version: '22'
 
-      # Enforces what scripts/pre-commit-hook.sh checks locally. The hook is
-      # opt-in (make setup-hooks) and bypassable with --no-verify, so this is
-      # the gate that actually keeps binaries off main. Runs before the tests
-      # because it is ~1s and its failure is unambiguous.
-      - name: No committed binaries
-        run: ./scripts/check-no-binaries.sh
-
-      # C4: extension modules stay independent of each other. Same reasoning as
-      # the gate above — fast, unambiguous, and pointless if it only runs when
-      # someone remembers to paste a snippet out of CONSTRAINTS.md.
-      - name: No cross-extension requires
-        run: ./scripts/check-ext-isolation.sh
-
-      # C8. A recipe holding a shell script has to be written twice, once in
-      # Make's dialect and once in just's, and the copies drift. That is how
-      # `just clean-backends` came to wipe the events volumes while promising
-      # to wipe docker/backends (#1396). Baseline lives in
-      # scripts/recipe-complexity-allowed.txt and only shrinks.
-      - name: Recipes dispatch, not script
-        run: make check-recipe-complexity
-
-      # The checker for #1412 reads the Actions API, so the live half only runs
-      # at release time against a real tag. Its self-test needs no network and
-      # gates here, because a broken detector reports the same all-clear as a
-      # healthy release and that is the failure it exists to catch.
-      - name: Release checker and publish self-tests
-        run: make check-release-workflows-selftest
-
-      # Every conf-*.sh spawns its fixture on a fixed port and waits for *any*
-      # answer. Without these guards a held port means the suite grades a
-      # stranger and reports plausible numbers (#1513). Self-tested here because
-      # the suites themselves never run in CI.
-      - name: Conformance fixture guards self-test
-        run: make check-conf-fixture-guards
-
-      # The Keycloak suite skips when Keycloak is unreachable, so a job that
-      # failed to start it would pass as 19 skips (#1597).
-      - name: Keycloak suite guards self-test
-        run: make check-kcl-guards
-
-      # @panyam/mcpkit-rooms publishes at the release version; a package.json
-      # that drifted from the rooms pin would fail the publish at tag time.
-      - name: Rooms npm package version matches the release pin
-        run: make check-rooms-ts-version
-
-      # bump-root once left tagged sub-modules pinning their siblings a
-      # release behind, which broke v0.7.0's stores/gorm for anyone fetching
-      # it alone until the pins were fixed by hand.
-      - name: bump-root pin self-test
-        run: make bump-pins-selftest
-
-      - name: Run unit tests
-        run: go test ./... -v -count=1
-
-      - name: Run js/wasm tests under node
-        run: make test-wasm
-
-      - name: Vet
-        run: go vet ./...
-
-      # Catches a split third-party pin on the PR that introduces it. MVS
-      # resolves to the maximum required version, so divergence otherwise
-      # surfaces later as an unexplained failure in an unrelated module.
-      # Stdlib-only Python, so this needs no uv step in the repo's fastest job.
-      - name: Check dependency consistency
-        run: python3 scripts/check_dep_consistency.py
-
-      # A module missing from SUB_MODS_TO_TAG is never tagged, and nothing
-      # else fails. protogen went untagged from June to November 2026 that way (#1319).
-      - name: Check every library module is tagged
-        run: python3 scripts/check_tag_set.py
-
-      # Dependabot ignores a configured directory that does not exist, without
-      # warning. A frontend dir went unmonitored that way after a refactor
-      # moved it.
-      - name: Check Dependabot directories exist
-        run: python3 scripts/check_dependabot_dirs.py
-
-      - name: Start test server
-        run: |
-          STREAMABLE=1 PORT=18799 go run ./cmd/testserver &
-          for i in $(seq 1 30); do
-            curl -s -o /dev/null -X POST http://localhost:18799/mcp \
-              -H "Content-Type: application/json" \
-              -H "Accept: application/json, text/event-stream" \
-              -d '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"0.0"}}}' \
-              2>/dev/null && break
-            sleep 1
-          done
-
-      - name: Run conformance suite
-        run: npx -y @modelcontextprotocol/conformance server --url http://localhost:18799/mcp --expected-failures conformance/baseline.yml
+      - run: make ci-test
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -151,7 +70,9 @@ jobs:
             ~/.cache/go-build
           key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
+  # ext/auth, and the E2E tests (auth + apps).
   test-auth:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -173,11 +94,7 @@ jobs:
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
 
-      - name: Run auth sub-module tests
-        run: cd ext/auth && go test ./... -v -count=1
-
-      - name: Run E2E tests (auth + apps)
-        run: cd tests/e2e && go test ./... -v -count=1 -timeout 60s
+      - run: make ci-test-auth
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -193,6 +110,7 @@ jobs:
   # build-only check for two PRs (#1431). Its own job, beside examples-test,
   # because the two together outran every other job here.
   examples-build:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -214,8 +132,7 @@ jobs:
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
 
-      - name: Examples compile and vet
-        run: make check-examples-build
+      - run: make ci-examples-build
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -228,6 +145,7 @@ jobs:
   # Runs every example test (#1431). Until then nothing ran `make
   # test-examples`, and three merged PRs shipped with example tests red.
   examples-test:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -249,11 +167,7 @@ jobs:
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
 
-      - name: Every example with tests is run somewhere
-        run: make check-example-tests-listed
-
-      - name: Example tests
-        run: make test-examples
+      - run: make ci-examples-test
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -267,6 +181,7 @@ jobs:
   # This builds and vets every module in SUB_MODS_TO_TAG against main, and runs
   # the tests of each one that no other job here tests (#1486).
   tagged-modules:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -288,8 +203,7 @@ jobs:
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
 
-      - name: Every tagged module builds, vets and tests against main
-        run: make check-tagged-modules
+      - run: make ci-tagged-modules
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -304,8 +218,8 @@ jobs:
   # bump-pins and tag-all at a fake version in a clone and installs each
   # command from it. Full history because mcpskills-walkthrough pins the
   # untagged examples/common at a pseudo-version.
-
   release-rehearsal:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -329,8 +243,7 @@ jobs:
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
 
-      - name: Rehearse a release and install every command from it
-        run: make rehearse-release
+      - run: make ci-release-rehearsal
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -341,6 +254,7 @@ jobs:
           key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
   test-ui:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -362,8 +276,7 @@ jobs:
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
 
-      - name: Run ui sub-module tests
-        run: cd ext/ui && go test ./... -v -count=1 -timeout 30s
+      - run: make ci-test-ui
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -373,7 +286,10 @@ jobs:
             ~/.cache/go-build
           key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
+  # Neither events module ran in any workflow, so the Go client's dedup and
+  # replay checks (#1558) would have shipped unrun.
   test-events:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -395,13 +311,7 @@ jobs:
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
             go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
 
-      # Neither events module ran in any workflow, so the Go client's dedup
-      # and replay checks (#1558) would have shipped unrun.
-      - name: Run experimental events tests
-        run: bash experimental/scripts/test-events.sh
-
-      - name: Run experimental events Go client tests
-        run: bash experimental/scripts/test-events-clients-go.sh
+      - run: make ci-test-events
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -411,12 +321,18 @@ jobs:
             ~/.cache/go-build
           key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
+  # The room bridge, over massrelay, its events and the channel front end, and
+  # the TypeScript page client against the Go bridge on a real relay,
+  # including the ext/ui frame case (#1581 acceptance 7).
   test-rooms:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      # Its own Go cache, as the test job explains, so go-cache is off.
+      # Its own Go cache, as the test job explains, so go-cache is off. The
+      # cache key uses the root go.mod's hash in place of setup-go's version
+      # string, which the composite action does not pass on.
       - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
         with:
           go-cache: false
@@ -424,34 +340,17 @@ jobs:
           working-directory: experimental/ext/rooms/ts
           install: false
 
-      # The cache keys below use setup-go's version string, which the
-      # composite action does not pass on.
-      - id: go
-        run: echo "go-version=$(go env GOVERSION | sed 's/^go//')" >> "$GITHUB_OUTPUT"
-
       - uses: actions/cache/restore@v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
           restore-keys: |
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-
 
-      - name: Run experimental rooms tests
-        run: bash experimental/scripts/test-rooms.sh
-
-      - name: Run the room bridge over massrelay
-        run: bash experimental/scripts/test-rooms-massrelay.sh
-
-      - name: Run the room events and the channel front end
-        run: bash experimental/scripts/test-roomsevents.sh
-
-      # The TypeScript page client against the Go bridge on a real relay,
-      # including the ext/ui frame case (#1581 acceptance 7).
-      - name: Run the TypeScript page client tests
-        run: bash experimental/scripts/test-rooms-ts.sh
+      - run: make ci-test-rooms
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -459,14 +358,20 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
+  # The agents modules, plus the bridge JS tests and the stale-build check,
+  # which ran in no workflow, so fixtures that matched a wrong wire shape
+  # stayed green (issue 1452).
   test-agents:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      # Its own Go cache, as the test job explains, so go-cache is off.
+      # Its own Go cache, as the test job explains, so go-cache is off. The
+      # cache key uses the root go.mod's hash in place of setup-go's version
+      # string, which the composite action does not pass on.
       - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
         with:
           go-cache: false
@@ -474,34 +379,17 @@ jobs:
           working-directory: ext/ui/assets
           install: false
 
-      # The cache keys below use setup-go's version string, which the
-      # composite action does not pass on.
-      - id: go
-        run: echo "go-version=$(go env GOVERSION | sed 's/^go//')" >> "$GITHUB_OUTPUT"
-
       - uses: actions/cache/restore@v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
           restore-keys: |
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-
 
-      - name: Run experimental agents tests
-        run: bash experimental/scripts/test-agents.sh
-
-      - name: Run experimental agents Go client tests
-        run: bash experimental/scripts/test-agents-clients-go.sh
-
-      # The bridge JS tests and the stale-build check ran in no workflow, so
-      # fixtures that matched a wrong wire shape stayed green (issue 1452).
-      - name: Run bridge JS tests
-        run: bash ext/ui/scripts/test-bridge.sh
-
-      - name: Typecheck the bridge and check the committed build is current
-        run: bash ext/ui/scripts/check-bridge.sh
+      - run: make ci-test-agents
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -509,48 +397,37 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
   # One Go backend serving the same app through four View runtimes, driven in
   # Chromium through upstream's reference AppBridge (issue 1474). The first
   # browser test in CI, so a View that stops working fails here rather than in
   # a reader's host.
-
   apps-any-frontend:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: examples/apps/any-frontend
     steps:
       - uses: actions/checkout@v7
 
-      # Its own Go cache, as the test job explains, so go-cache is off.
+      # Its own Go cache, as the test job explains, so go-cache is off. The
+      # cache key uses the root go.mod's hash in place of setup-go's version
+      # string, which the composite action does not pass on.
       - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
         with:
           go-cache: false
           pnpm-version: 12.4.1
           working-directory: examples/apps/any-frontend/web
-
-      # The cache keys below use setup-go's version string, which the
-      # composite action does not pass on.
-      - id: go
-        run: echo "go-version=$(go env GOVERSION | sed 's/^go//')" >> "$GITHUB_OUTPUT"
+          install: false
 
       - uses: actions/cache/restore@v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
           restore-keys: |
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
-
-      - name: Go tests
-        run: go test ./... -count=1
-
-      - name: Typecheck the Views and check the committed build is current
-        run: bash scripts/check-views.sh
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-
 
       # Points Playwright at the runner's Chrome through CHROME_PATH, so no
       # apt-get (#1742).
@@ -558,8 +435,7 @@ jobs:
         with:
           working-directory: examples/apps/any-frontend/web
 
-      - name: Drive all four Views through /host
-        run: bash scripts/test-e2e.sh
+      - run: make ci-apps-any-frontend
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -567,48 +443,37 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
   # Mission #1683's exercise: an agent drives a player's page in
   # examples/rooms/lanternfall, through the room bridge, in Chromium. The
   # LangGraph game master needs a model key, so CI runs the scripted check and
   # skips it.
-
   rooms-aipage:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: examples/rooms/lanternfall
     steps:
       - uses: actions/checkout@v7
 
-      # Its own Go cache, as the test job explains, so go-cache is off.
+      # Its own Go cache, as the test job explains, so go-cache is off. The
+      # cache key uses the root go.mod's hash in place of setup-go's version
+      # string, which the composite action does not pass on.
       - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
         with:
           go-cache: false
           pnpm-version: 12.4.1
           working-directory: examples/rooms/lanternfall/web
-
-      # The cache keys below use setup-go's version string, which the
-      # composite action does not pass on.
-      - id: go
-        run: echo "go-version=$(go env GOVERSION | sed 's/^go//')" >> "$GITHUB_OUTPUT"
+          install: false
 
       - uses: actions/cache/restore@v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
           restore-keys: |
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
-
-      - name: Go tests
-        run: go test ./... -count=1
-
-      - name: Typecheck the page and check the committed build is current
-        run: bash scripts/check-web.sh
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-
 
       # Points Playwright at the runner's Chrome through CHROME_PATH, so no
       # apt-get (#1742).
@@ -616,8 +481,7 @@ jobs:
         with:
           working-directory: examples/rooms/lanternfall/web
 
-      - name: An agent drives a player's page
-        run: bash scripts/test-e2e.sh
+      - run: make ci-rooms-aipage
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -625,37 +489,35 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
   # Mission #1710: every browser-ready example page, built the way the docs
   # site publishes it under /try/, loads in Chromium and calls a tool.
-
   web-examples:
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      # Its own Go cache, as the test job explains, so go-cache is off.
+      # Its own Go cache, as the test job explains, so go-cache is off. The
+      # cache key uses the root go.mod's hash in place of setup-go's version
+      # string, which the composite action does not pass on.
       - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
         with:
           go-cache: false
           pnpm-version: 12.4.1
           working-directory: tests/web-examples
-
-      # The cache keys below use setup-go's version string, which the
-      # composite action does not pass on.
-      - id: go
-        run: echo "go-version=$(go env GOVERSION | sed 's/^go//')" >> "$GITHUB_OUTPUT"
+          install: false
 
       - uses: actions/cache/restore@v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
           restore-keys: |
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-
 
       # Points Playwright at the runner's Chrome through CHROME_PATH, so no
       # apt-get (#1742).
@@ -663,8 +525,7 @@ jobs:
         with:
           working-directory: tests/web-examples
 
-      - name: Load each example page and call a tool
-        run: make test-web-examples
+      - run: make ci-web-examples
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -672,106 +533,57 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
+  # Regenerates CONFORMANCE.md against the current testserver and the upstream
+  # conformance SHA pinned in the committed file's stamp line, and fails if the
+  # result is stale (issue 498). scripts/ci.sh clones upstream at that SHA.
+  #
+  # Why pin instead of tracking upstream/main: upstream advances daily, so
+  # tracking main would make this gate fail on every PR until a maintainer
+  # ran `make refresh-conformance` locally. Pinning to the stamp lets the
+  # gate verify "the committed file is reproducible from its declared
+  # inputs". Bumping upstream becomes an explicit, reviewable change
+  # (run `make refresh-conformance` and commit the diff).
   conformance-report:
-    # Regenerates CONFORMANCE.md against the current testserver + the upstream
-    # conformance SHA pinned in the committed file's stamp line, and fails if
-    # the result is stale. See issue 498.
-    #
-    # Why pin instead of tracking upstream/main: upstream advances daily, so
-    # tracking main would make this gate fail on every PR until a maintainer
-    # ran `make refresh-conformance` locally. Pinning to the stamp lets the
-    # gate verify "the committed file is reproducible from its declared
-    # inputs" — bumping upstream becomes an explicit, reviewable change
-    # (run `make refresh-conformance` + commit the diff).
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
-      - name: Checkout mcpkit
-        uses: actions/checkout@v7
-        with:
-          path: mcpkit
+      - uses: actions/checkout@v7
 
-      - name: Extract pinned upstream-conformance SHA from CONFORMANCE.md
-        id: pin
-        working-directory: mcpkit
-        run: |
-          # Stamp line shape: "<!-- generated against upstream-conformance@<sha> · protocol <ver> · ... -->"
-          # Requires the full 40-char SHA — actions/checkout@v7 cannot resolve
-          # short SHAs as refs (it tries to fetch them as branch/tag names).
-          # The regex restricts capture to hex chars, so a maliciously crafted
-          # body cannot inject anything into the `ref:` parameter below.
-          SHA="$(sed -n 's/.*upstream-conformance@\([a-f0-9]\{40\}\).*/\1/p' CONFORMANCE.md | head -1)"
-          if [ -z "$SHA" ]; then
-            echo "::error::Could not extract upstream-conformance SHA from CONFORMANCE.md stamp line."
-            echo "::error::Run 'make refresh-conformance' locally to regenerate the file."
-            exit 1
-          fi
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "Pinned upstream-conformance@$SHA"
-
-      - name: Checkout modelcontextprotocol/conformance at pinned SHA
-        uses: actions/checkout@v7
-        with:
-          repository: modelcontextprotocol/conformance
-          ref: ${{ steps.pin.outputs.sha }}
-          path: conf-upstream-main
-
-      # Its own Go cache, as the test job explains, so go-cache is off.
+      # Its own Go cache, as the test job explains, so go-cache is off. The
+      # cache key uses the root go.mod's hash in place of setup-go's version
+      # string, which the composite action does not pass on.
       - uses: panyam/ci-actions/setup-go-pnpm@v0.1.2
         with:
-          go-version-file: mcpkit/go.mod
           go-cache: false
           pnpm-version: 12.4.1
-          working-directory: mcpkit/tools/conformance-report
+          working-directory: tools/conformance-report
           install: false
-
-      # The cache keys below use setup-go's version string, which the
-      # composite action does not pass on.
-      - id: go
-        run: echo "go-version=$(go env GOVERSION | sed 's/^go//')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache/restore@v6.1.0
         with:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('mcpkit/**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
           restore-keys: |
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('mcpkit/**/go.sum') }}-
-            go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-
+            go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-
 
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-          working-directory: mcpkit
 
-      - name: Sync Python tooling env
-        working-directory: mcpkit
-        run: uv sync
-
-      - name: Run renderer unit tests
-        working-directory: mcpkit/tools/conformance-report
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm test
-
-      - name: Check CONFORMANCE.md is fresh
-        working-directory: mcpkit
+      - run: make ci-conformance-report
         env:
           # tier-check needs a GH token to query repo-side signals (labels,
           # triage, etc.). The renderer drops those slices from CONFORMANCE.md
           # so they don't affect the diff; the token only keeps tier-check
           # from bailing during data collection.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          MCPCONFORMANCE_BASE_PATH: ${{ github.workspace }}/conf-upstream-main
-        run: make check-conformance-stale
-
-      - name: Check Get Started snippets match the example
-        working-directory: mcpkit
-        run: make check-snippets
 
       - if: github.ref == 'refs/heads/main' && !cancelled()
         uses: actions/cache/save@v6.1.0
@@ -779,13 +591,14 @@ jobs:
           path: |
             ~/go/pkg/mod
             ~/.cache/go-build
-          key: go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ github.job }}-${{ hashFiles('mcpkit/**/go.sum') }}-${{ github.run_id }}
+          key: go-${{ runner.os }}-${{ hashFiles('go.mod') }}-${{ github.job }}-${{ hashFiles('**/go.sum') }}-${{ github.run_id }}
 
+  # Mirrors conformance-report: regenerates conformance/apps/COMPAT.md
+  # from umbrella tracking issue panyam/mcpkit#533 and fails if the
+  # committed file is stale. Forces every fixture PR to update both the
+  # umbrella row and the rendered report in lock-step. See issue 541.
   apps-compat-report:
-    # Mirrors conformance-report: regenerates conformance/apps/COMPAT.md
-    # from umbrella tracking issue panyam/mcpkit#533 and fails if the
-    # committed file is stale. Forces every fixture PR to update both the
-    # umbrella row and the rendered report in lock-step. See issue 541.
+    if: vars.CI_MODE != 'local' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -793,8 +606,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Also needed by the COMPAT.md freshness step below, which shells out to
-      # scripts/refresh-apps-compat-report.sh and installs this package there.
       - uses: pnpm/action-setup@v6
         with:
           version: 12.4.1
@@ -805,15 +616,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: tools/compat-reports/pnpm-lock.yaml
 
-      - name: Run apps-compat renderer unit tests
-        working-directory: tools/compat-reports
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm test
-
-      - name: Check conformance/apps/COMPAT.md is fresh
+      - run: make ci-apps-compat-report
         env:
-          # GH_TOKEN is enough — the umbrella body is read via gh CLI
-          # which inherits this from the env.
+          # The umbrella body is read through the gh CLI, which reads GH_TOKEN.
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: make check-apps-compat-stale

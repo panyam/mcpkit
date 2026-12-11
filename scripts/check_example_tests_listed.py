@@ -8,8 +8,9 @@ happened: whole-enchilada/events/tools/gen-compose was never listed, and
 tasks-v2 stayed listed after its tests left with the agent SDK.
 
 A module counts as run when `make -C examples test` names its directory,
-either directly or in a script one of its recipes calls, or when a test.yml job
-uses it as a working-directory. examples/justfile must name the same set
+either directly or in a script one of its recipes calls, or when a CI group in
+scripts/ci.sh runs `cd examples/<dir> && go test`, or a test.yml job uses it
+as a working-directory. examples/justfile must name the same set
 (examples/CONVENTIONS.md §6).
 """
 import os
@@ -90,11 +91,19 @@ def main():
     modules = module_dirs_with_tests()
     make_dirs = runner_dirs(make_test_commands(), [EXAMPLES + "/"], modules)
     just_dirs = runner_dirs(just_test_recipes(), ["{{EXAMPLES_DIR}}/"], modules)
-    job_dirs = modules.keys() & set(
-        re.findall(
-            r"working-directory:\s*examples/([A-Za-z0-9_./-]+?)/?\s*$",
-            read(os.path.join(ROOT, ".github", "workflows", "test.yml")),
-            re.M,
+    job_dirs = modules.keys() & (
+        set(
+            re.findall(
+                r"working-directory:\s*examples/([A-Za-z0-9_./-]+?)/?\s*$",
+                read(os.path.join(ROOT, ".github", "workflows", "test.yml")),
+                re.M,
+            )
+        )
+        | set(
+            re.findall(
+                r"cd examples/([A-Za-z0-9_./-]+?)/? && go test",
+                read(os.path.join(ROOT, "scripts", "ci.sh")),
+            )
         )
     )
 

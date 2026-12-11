@@ -1,3 +1,4 @@
+# local-ci: github-only. Deploys the docs site to the gh-pages branch on a published release.
 name: Pages
 
 on:
