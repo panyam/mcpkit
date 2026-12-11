@@ -1,12 +1,14 @@
+# local-ci: github-only. npm trusted publishing needs GitHub's OIDC token.
 name: Publish @panyam/mcpkit-rooms
 
 # Publishes experimental/ext/rooms/ts, the room bridge's page client, to npm
-# on a release tag, through ci-actions' shared workflow, which uses npm
+# on a published GitHub release, through ci-actions' shared workflow, which uses npm
 # trusted publishing (no token). The package is versioned with the release:
 # @panyam/mcpkit-rooms X.Y.Z is the page side of the bridge protocol that the
 # Go modules carry at vX.Y.Z. make bump-root sets its version, and
 # scripts/rooms-ts-version.sh fails this run when the tag, the package and the
-# rooms module's mcpkit pin disagree. Run it by hand (workflow_dispatch, ref =
+# rooms module's mcpkit pin disagree. A release run checks out the release's
+# tag, and GITHUB_REF_NAME is the tag. Run it by hand (workflow_dispatch, ref =
 # an existing tag) to publish a tag again; a version already on npm is
 # skipped.
 #
@@ -15,8 +17,8 @@ name: Publish @panyam/mcpkit-rooms
 #   npm trust github @panyam/mcpkit-rooms --repo panyam/mcpkit --file publish-npm-rooms.yml --allow-publish
 
 on:
-  push:
-    tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
