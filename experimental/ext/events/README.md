@@ -151,7 +151,7 @@ type PollResult struct {
 ## Webhook delivery
 
 - TTL-based soft state with automatic expiry (default 1h within the spec envelope [5min, 24h]; override via `WithWebhookTTL`; sub-minimum TTLs for tests/demos require `WithUnsafeWebhookTTLBypass`)
-- Retry with exponential backoff on 5xx (no retry on 4xx)
+- Retry with exponential backoff on 5xx (no retry on 4xx), capped by attempt count and elapsed window (`WithWebhookRetryPolicy`, `WithWebhookRetryPolicyFunc`; abandoned messages reach `WithWebhookOnDeliveryAbandoned`). Defaults and tuning are in [`DEPLOYMENT.md`](DEPLOYMENT.md#retry-and-backoff-timing)
 - Basic SSRF validation on callback URLs
 - Pluggable signature format (see below)
 - Pluggable subscription storage via `WithWebhookStore`, quota counts via `WithQuotaStore`, subscription-id routing via the `SubscriptionIndexStore` interface on `Config.SubscriptionIndex`, output delivery via `Config.Emitter` (default in-memory / local in all four; Postgres + Redis backends land in issues 630 / 634; multi-replica composition is `NewCompositeEmitter(local, yourPeerFanout)` and receive-side reuses `HTTPSource`). See [`STORAGE_SEAMS.md`](STORAGE_SEAMS.md) for the convention every seam in this package follows.
@@ -364,6 +364,28 @@ backfill, _ := eventsclient.Poll(ctx, c, eventsclient.PollOptions{EventName: "ro
 `Receiver` keys on the `X-MCP-Subscription-Id` header plus `eventId`, so an event that matches two subscriptions to one URL still arrives once per subscription. It answers a duplicate `200` so the server stops retrying. Set `AllowDuplicates` (or `WithoutDedup()` on a receiver) to dedup yourself.
 
 `Receiver` also refuses a delivery whose timestamp is more than five minutes from its clock, either way, so a captured POST cannot be replayed later. `WithTimestampTolerance` changes the window and `0` turns the check off. A receiver built some other way can call `events.TimestampWithinTolerance` beside the signature verifiers, which check only the HMAC.
+
+### Push heartbeats
+
+`events/stream` grants a heartbeat interval on every `notifications/events/active` as `heartbeatMs`. A client may suggest one, and the server clamps it to `Config.StreamHeartbeatMin` and `StreamHeartbeatMax` (1s and 60s by default). With no suggestion the grant is `StreamHeartbeatInterval` (30s by default). A heartbeat follows whenever the grant passes with no other frame. In the Go client, `StreamOptions.Heartbeat` sets the suggestion. `Stream` treats three grants of silence as a dead stream and reconnects, after a random wait.
+
+### Headers from subscription arguments
+
+An event type can mirror an argument into an HTTP header by marking the property with `x-mcp-header`, as tools do under SEP-2243:
+
+```go
+events.EventDef{
+    Name: "incident.created",
+    InputSchema: map[string]any{
+        "type": "object",
+        "properties": map[string]any{
+            "region": map[string]any{"type": "string", "x-mcp-header": "Region"},
+        },
+    },
+}
+```
+
+On Streamable HTTP, every `events/poll`, `events/stream`, `events/subscribe` and `events/unsubscribe` for that type then needs `Mcp-Param-Region` matching `arguments.region`. The server refuses a missing or different header with HTTP 400 and `-32020`. The Go client sends the headers after `List`, and on `-32020` it lists again and retries once. Header values are visible to proxies, so don't annotate arguments that may hold sensitive data.
 
 ## Deployment
 

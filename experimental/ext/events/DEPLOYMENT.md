@@ -101,11 +101,12 @@ Results are cached per `(principal, url)`, so refreshes and subscribes that diff
 
 ## Retry and backoff timing
 
-The default `WebhookRegistry.deliver` policy (in `webhook.go`):
+The default retry policy, `DefaultWebhookRetryPolicy()` in `webhook_retry.go`:
 
 | Field | Value |
 |---|---|
 | HTTP client timeout | 5 seconds per attempt |
+| Elapsed cap | 15 minutes from the first attempt (the attempt cap binds first by default) |
 | Initial backoff | 500 ms |
 | Backoff growth | 2x per retry |
 | Max backoff | 5 seconds |
@@ -114,6 +115,8 @@ The default `WebhookRegistry.deliver` policy (in `webhook.go`):
 | Don't retry on | HTTP 4xx (treated as receiver-side reject) |
 
 Worst-case wall clock for a fully-failing delivery: roughly `5s + 0.5s + 5s + 1s + 5s + 2s + 5s ≈ 23s` (timeouts + backoffs + retries). Tune your WAF / proxy idle timeouts so they don't kill the connection inside this window.
+
+`WithWebhookRetryPolicy(events.WebhookRetryPolicy{...})` changes these caps for every delivery, and `WithWebhookRetryPolicyFunc(func(WebhookTarget) WebhookRetryPolicy)` picks them per subscription, for example a longer window for one tenant. Zero fields keep the defaults. A retry whose backoff would end at or past `MaxElapsed` is not made. `WithWebhookOnDeliveryAbandoned(func(DeliveryAbandoned))` fires when a message runs out of retries, with its `webhook-id`, the cap that ended it (`attempts` or `elapsed`) and the attempt count. Use it to feed a dead-letter queue or a metric. It does not fire for 410, 413 or other 4xx, which end a delivery without retrying.
 
 **Receiver implications:**
 

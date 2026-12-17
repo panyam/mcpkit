@@ -46,22 +46,26 @@ type conformanceRuntime struct {
 	// one, so a harness can tell the restart landed without depending on
 	// whether its connection has a session to lose.
 	generation atomic.Int64
+	// retry backs events_conformance_webhook_retry. It lives here so its
+	// overrides survive a restart, like the store.
+	retry *retryControl
 }
 
 func newConformanceRuntime() *conformanceRuntime {
-	rt := &conformanceRuntime{store: events.NewInMemoryWebhookStore()}
+	rt := &conformanceRuntime{store: events.NewInMemoryWebhookStore(), retry: newRetryControl()}
 	rt.generation.Store(1)
 	return rt
 }
 
-// webhookOptions are the registry settings the TTL rows need. No-expiry grants
+// webhookOptions are the registry settings the TTL and retry rows need. No-expiry grants
 // are opt-in in the library; the GC window is shortened as described above.
 func (rt *conformanceRuntime) webhookOptions() []events.WebhookOption {
-	return []events.WebhookOption{
+	opts := []events.WebhookOption{
 		events.WithWebhookStore(rt.store),
 		events.WithAllowInfiniteWebhookTTL(),
 		events.WithNoExpiryFailureGCWindow(conformanceGCWindow),
 	}
+	return append(opts, rt.retry.webhookOptions()...)
 }
 
 func registerRestartControls(srv *server.Server, rt *conformanceRuntime) {

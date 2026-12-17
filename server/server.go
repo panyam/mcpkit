@@ -889,6 +889,13 @@ func (s *Server) RegisterCompletion(refType, name string, handler core.Completio
 // immediately visible to every session. When the server has active
 // sessions, mutations automatically broadcast the appropriate
 // notifications/*/list_changed notification.
+// SetParamSchemaResolver makes requests on method subject to Mcp-Param-*
+// header validation against the inputSchema fn resolves. See
+// Registry.SetParamSchemaResolver.
+func (s *Server) SetParamSchemaResolver(method string, fn ParamSchemaResolver) {
+	s.dispatcher.Reg.SetParamSchemaResolver(method, fn)
+}
+
 func (s *Server) Registry() *Registry {
 	return s.dispatcher.Reg
 }

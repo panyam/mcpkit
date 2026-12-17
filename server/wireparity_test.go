@@ -739,6 +739,56 @@ func TestWireParity(t *testing.T) {
 		}
 	})
 
+	t.Run("1734 an extension method validates Mcp-Param through its resolver", func(t *testing.T) {
+		s := parityFixture(t)
+		s.HandleMethod("x/route", func(_ core.MethodContext, id json.RawMessage, _ json.RawMessage) *core.Response {
+			return core.NewResponse(id, map[string]any{})
+		})
+		s.SetParamSchemaResolver("x/route", func(name string) (any, bool) {
+			if name != "orders" {
+				return nil, false
+			}
+			return map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"region": map[string]any{"type": "string", "x-mcp-header": "Region"},
+				},
+			}, true
+		})
+
+		for _, tc := range []struct {
+			name    string
+			method  string
+			params  map[string]any
+			headers map[string]string
+			accept  bool
+		}{
+			{"match", "x/route", map[string]any{"name": "orders", "arguments": map[string]any{"region": "us-east"}}, map[string]string{"Mcp-Param-Region": "us-east"}, true},
+			{"mismatch", "x/route", map[string]any{"name": "orders", "arguments": map[string]any{"region": "us-east"}}, map[string]string{"Mcp-Param-Region": "eu-west"}, false},
+			{"header missing", "x/route", map[string]any{"name": "orders", "arguments": map[string]any{"region": "us-east"}}, nil, false},
+			{"unknown name passes to the handler", "x/route", map[string]any{"name": "other", "arguments": map[string]any{"region": "us-east"}}, nil, true},
+		} {
+			for _, w := range parityWires(t, s, map[string]any{}) {
+				status, _, rpcErr := w.callHeaders(t, tc.method, tc.params, tc.headers)
+				switch {
+				case tc.accept && rpcErr != nil:
+					t.Errorf("%s %s wire: refused with %+v", tc.name, w.name, rpcErr)
+				case !tc.accept && (rpcErr == nil || rpcErr.Code != core.ErrCodeHeaderMismatch || status != http.StatusBadRequest):
+					t.Errorf("%s %s wire: got HTTP %d and %+v, want 400 and %d", tc.name, w.name, status, rpcErr, core.ErrCodeHeaderMismatch)
+				}
+			}
+		}
+
+		// Without a resolver the same method ignores Mcp-Param headers.
+		s.SetParamSchemaResolver("x/route", nil)
+		for _, w := range parityWires(t, s, map[string]any{}) {
+			_, _, rpcErr := w.callHeaders(t, "x/route", map[string]any{"name": "orders", "arguments": map[string]any{"region": "us-east"}}, map[string]string{"Mcp-Param-Region": "eu-west"})
+			if rpcErr != nil {
+				t.Errorf("%s wire: no resolver, still refused with %+v", w.name, rpcErr)
+			}
+		}
+	})
+
 	t.Run("531 the Server Card agrees with what each wire negotiates", func(t *testing.T) {
 		for _, w := range parityWires(t, parityFixture(t, WithServerCard(testCard...)), map[string]any{}) {
 			resp, body := getCard(t, http.MethodGet, w.cardURL, "", nil)

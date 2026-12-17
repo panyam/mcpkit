@@ -618,7 +618,12 @@ type WebhookRegistry struct {
 	maxBodyBytes            int               // outbound POST body cap (SEP-3415 §"Webhook security" (delivery profile); default 256 KiB
 	suspendThreshold        int               // consecutive failures → Active=false (SEP-3415 §"Webhook delivery status"; default 5
 	suspendWindow           time.Duration     // sliding window over which failures accumulate; default 10min
-	retryBackoff            time.Duration     // first retry's delay, doubling per retry up to maxBackoff; initialBackoff outside tests
+
+	// Retry caps and the abandonment hook (webhook_retry.go). retryPolicyFunc
+	// is nil unless WithWebhookRetryPolicyFunc set it.
+	retryPolicy     WebhookRetryPolicy
+	retryPolicyFunc func(WebhookTarget) WebhookRetryPolicy
+	onAbandoned     []func(DeliveryAbandoned)
 
 	// signingKeys add a v1a signature to every delivery for server
 	// identity. Set by WithWebhookSigningKeys (server_identity.go, #1437).
@@ -808,7 +813,7 @@ func NewWebhookRegistry(opts ...WebhookOption) *WebhookRegistry {
 		maxBodyBytes:            defaultWebhookMaxBodyBytes,
 		suspendThreshold:        defaultWebhookSuspendThreshold,
 		suspendWindow:           defaultWebhookSuspendWindow,
-		retryBackoff:            initialBackoff,
+		retryPolicy:             DefaultWebhookRetryPolicy(),
 		noExpiryFailureGCWindow: DefaultNoExpiryFailureGCWindow,
 		logf:                    log.Printf,
 	}
@@ -1405,12 +1410,6 @@ func (r *WebhookRegistry) Deliver(ctx context.Context, event Event) {
 	}
 }
 
-const (
-	maxRetries     = 3
-	initialBackoff = 500 * time.Millisecond
-	maxBackoff     = 5 * time.Second
-)
-
 // recordDeliverySuccess updates the target's DeliveryStatus after a
 // successful delivery attempt. Active stays/becomes true (clears any
 // prior suspension per SEP-3415 §"Webhook delivery status";
@@ -1577,7 +1576,8 @@ func classifyTransportError(err error) DeliveryErrorBucket {
 	return DeliveryErrorConnectionRefused
 }
 
-// deliver attempts to POST the event with exponential backoff on failure.
+// deliver attempts to POST the event with exponential backoff on failure,
+// within the caps of the target's WebhookRetryPolicy.
 // It mints one webhook-id per call, so each (event, subscription) message
 // gets its own id and every retry reuses it (#1664). Spec: SHOULD retry
 // with exponential backoff.
@@ -1616,7 +1616,9 @@ func (r *WebhookRegistry) deliver(target WebhookTarget, eventName string, body [
 			span.SetAttribute("http.response.status_code", strconv.Itoa(finalStatus))
 		}
 	}()
-	backoff := r.retryBackoff
+	policy := r.retryPolicyFor(target)
+	backoff := policy.InitialBackoff
+	started := time.Now()
 	// Tracks the last per-attempt failure bucket. Recorded onto
 	// deliveryStatus only after all retries are exhausted (i.e., this
 	// is the FINAL outcome). A transient blip during a successful
@@ -1630,16 +1632,22 @@ func (r *WebhookRegistry) deliver(target WebhookTarget, eventName string, body [
 	// receiver deduplicating on webhook-id would drop the second.
 	msgID := newMessageID()
 
-	for attempt := 0; attempt <= maxRetries; attempt++ {
-		attempts = attempt + 1
+	reason := DeliveryAbandonedAttempts
+	for attempt := 0; attempt < policy.MaxAttempts; attempt++ {
 		if attempt > 0 {
-			r.logf("[webhook] retry %d/%d for %s (backoff %v)", attempt, maxRetries, target.URL, backoff)
+			// A retry that would start at or past the window is not made.
+			if time.Since(started)+backoff >= policy.MaxElapsed {
+				reason = DeliveryAbandonedElapsed
+				break
+			}
+			r.logf("[webhook] retry %d/%d for %s (backoff %v)", attempt, policy.MaxAttempts-1, target.URL, backoff)
 			time.Sleep(backoff)
 			backoff *= 2
-			if backoff > maxBackoff {
-				backoff = maxBackoff
+			if backoff > policy.MaxBackoff {
+				backoff = policy.MaxBackoff
 			}
 		}
+		attempts = attempt + 1
 
 		// X-MCP-Subscription-Id carries target.ID (the spec's derived
 		// id over the canonical tuple, SEP-3415 §"Subscription identity" →
@@ -1720,9 +1728,22 @@ func (r *WebhookRegistry) deliver(target WebhookTarget, eventName string, body [
 		// (below the retry loop) knows which bucket to record.
 		lastErrBucket = DeliveryError5xx
 	}
-	r.logf("[webhook] delivery to %s failed after %d retries, giving up", target.URL, maxRetries)
+	r.logf("[webhook] delivery to %s failed after %d attempts (%s cap), giving up", target.URL, attempts, reason)
 	r.recordDeliveryFailure(target.CanonicalKey, lastErrBucket)
 	span.RecordError(fmt.Errorf("webhook delivery exhausted retries: %s", lastErrBucket))
+	r.mu.RLock()
+	hooks := r.onAbandoned
+	r.mu.RUnlock()
+	for _, h := range hooks {
+		h(DeliveryAbandoned{
+			Target:    target,
+			EventName: eventName,
+			WebhookID: msgID,
+			Reason:    reason,
+			Attempts:  attempts,
+			LastError: lastErrBucket,
+		})
+	}
 }
 
 // ValidateWebhookURL is a fail-fast subscribe-time check on a webhook

@@ -37,7 +37,14 @@ type Registry struct {
 	promptOrder []string
 
 	completions map[string]core.CompletionHandler // key: "ref/prompt:name" or "ref/resource:uri"
+
+	paramSchemas map[string]ParamSchemaResolver // key: JSON-RPC method
 }
+
+// ParamSchemaResolver returns the inputSchema of the entity that params.name
+// addresses, for Mcp-Param-* validation. ok is false for an unknown name: the
+// request then passes the header check, and the method's handler answers it.
+type ParamSchemaResolver func(name string) (inputSchema any, ok bool)
 
 // NewRegistry creates an empty registry with initialized maps.
 func NewRegistry() *Registry {
@@ -55,6 +62,52 @@ func (r *Registry) notify(method string) {
 	if r.OnChange != nil {
 		r.OnChange(method)
 	}
+}
+
+// SetParamSchemaResolver makes requests on method subject to SEP-2243 custom
+// header validation, as tools/call is. The method's params must carry `name`
+// and `arguments` the way tools/call does. Each property of the resolved
+// inputSchema annotated with `x-mcp-header` must then be mirrored by its
+// Mcp-Param-{Name} header on the Streamable HTTP wires, or the transport
+// answers HTTP 400 with HeaderMismatch (-32020) before the handler runs.
+// A nil fn removes the method's resolver. tools/call always uses the tool
+// registry and ignores this.
+func (r *Registry) SetParamSchemaResolver(method string, fn ParamSchemaResolver) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if fn == nil {
+		delete(r.paramSchemas, method)
+		return
+	}
+	if r.paramSchemas == nil {
+		r.paramSchemas = make(map[string]ParamSchemaResolver)
+	}
+	r.paramSchemas[method] = fn
+}
+
+// hasParamResolver reports whether an extension registered a
+// ParamSchemaResolver for method.
+func (r *Registry) hasParamResolver(method string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.paramSchemas[method] != nil
+}
+
+// paramSchema returns the inputSchema whose annotations a request on method
+// for name must mirror: the tool's for tools/call, otherwise what the
+// method's resolver returns. ok is false for an unknown name or method.
+func (r *Registry) paramSchema(method, name string) (schema any, ok bool) {
+	if method == "tools/call" {
+		def, found := r.ToolDef(name)
+		return def.InputSchema, found
+	}
+	r.mu.RLock()
+	fn := r.paramSchemas[method]
+	r.mu.RUnlock()
+	if fn == nil {
+		return nil, false
+	}
+	return fn(name)
 }
 
 // ToolDef returns the definition for a registered tool, or false if not found.

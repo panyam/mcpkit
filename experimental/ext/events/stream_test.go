@@ -54,6 +54,8 @@ func newStreamTestStack(t *testing.T, unsafeAnon string, opts ...streamStackOpti
 		Server:                   srv,
 		UnsafeAnonymousPrincipal: unsafeAnon,
 		StreamHeartbeatInterval:  cfg.heartbeat,
+		StreamHeartbeatMin:       cfg.heartbeatMin,
+		StreamHeartbeatMax:       cfg.heartbeatMax,
 	})
 
 	notifs := make(chan capturedNotif, 64)
@@ -92,6 +94,9 @@ type streamStackConfig struct {
 	def       EventDef
 	yieldOpts []YieldingOption
 	heartbeat time.Duration
+	// heartbeatMin and heartbeatMax bound a suggested heartbeatMs; zero
+	// keeps the defaults.
+	heartbeatMin, heartbeatMax time.Duration
 }
 
 type streamStackOption func(*streamStackConfig)
@@ -106,6 +111,10 @@ func withStreamSourceYieldOpts(opts ...YieldingOption) streamStackOption {
 
 func withStreamHeartbeat(d time.Duration) streamStackOption {
 	return func(c *streamStackConfig) { c.heartbeat = d }
+}
+
+func withStreamHeartbeatBounds(lo, hi time.Duration) streamStackOption {
+	return func(c *streamStackConfig) { c.heartbeatMin, c.heartbeatMax = lo, hi }
 }
 
 // startStream calls events/stream in a goroutine and returns a struct that

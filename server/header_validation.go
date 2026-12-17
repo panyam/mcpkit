@@ -150,8 +150,10 @@ func headerMismatchResponse(id json.RawMessage, header, received, expected strin
 }
 
 // validateParamHeaders enforces SEP-2243 §Server Behavior for Custom Headers
-// on tools/call. For each argument the tool's inputSchema marks with
-// `x-mcp-header`, the `Mcp-Param-{Name}` header must mirror the body:
+// on tools/call, and on any method an extension registered a
+// ParamSchemaResolver for (SEP-3415's events/* requests, #1734). For each
+// argument the resolved inputSchema marks with `x-mcp-header`, the
+// `Mcp-Param-{Name}` header must mirror the body:
 //
 //   - a value in the body needs the header, and a header needs a value in the
 //     body (an omitted or null optional argument has neither);
@@ -162,11 +164,11 @@ func headerMismatchResponse(id json.RawMessage, header, received, expected strin
 //     a client should have Base64-wrapped fails as invalid characters;
 //   - numbers compare numerically, booleans as "true"/"false".
 //
-// Mcp-Param headers no annotation names are ignored, as are unknown tools,
-// which the dispatcher answers. Returns nil when the request passes, or the
+// Mcp-Param headers no annotation names are ignored, as are unknown names,
+// which the method's handler answers. Returns nil when the request passes, or the
 // -32020 frame for writeHeaderMismatch.
 func validateParamHeaders(req *core.Request, headers http.Header, reg *Registry) *core.Response {
-	if req.Method != "tools/call" {
+	if req.Method != "tools/call" && !reg.hasParamResolver(req.Method) {
 		return nil
 	}
 	var p struct {
@@ -176,16 +178,16 @@ func validateParamHeaders(req *core.Request, headers http.Header, reg *Registry)
 	if err := req.Params.Bind(&p); err != nil {
 		return nil
 	}
-	def, ok := reg.ToolDef(p.Name)
+	inputSchema, ok := reg.paramSchema(req.Method, p.Name)
 	if !ok {
 		return nil
 	}
-	annotated := core.ExtractMcpHeaderParams(def.InputSchema)
+	annotated := core.ExtractMcpHeaderParams(inputSchema)
 	if len(annotated) == 0 {
 		return nil
 	}
 	required := map[string]bool{}
-	if schema, ok := def.InputSchema.(map[string]any); ok {
+	if schema, ok := inputSchema.(map[string]any); ok {
 		switch r := schema["required"].(type) {
 		case []any:
 			for _, n := range r {
