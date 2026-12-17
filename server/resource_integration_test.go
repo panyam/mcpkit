@@ -133,6 +133,11 @@ func TestResourcesReadUnknown(t *testing.T) {
 	if resp.Error.Code != core.ErrCodeInvalidParams {
 		t.Errorf("code = %d, want %d", resp.Error.Code, core.ErrCodeInvalidParams)
 	}
+	// SEP-2164 SHOULD: the error data names the URI (#1797).
+	data, _ := json.Marshal(resp.Error.Data)
+	if string(data) != `{"uri":"test://nonexistent"}` {
+		t.Errorf("data = %s, want {\"uri\":\"test://nonexistent\"}", data)
+	}
 }
 
 // TestResourcesTemplatesList verifies that resources/templates/list returns

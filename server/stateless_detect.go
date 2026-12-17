@@ -35,16 +35,20 @@ func (k wireKind) String() string {
 // stateless path it additionally validates the MCP-Protocol-Version
 // header / _meta cross-check via headerMatchesMetaVersion.
 //
-// Precedence (high → low; cheapest signal first):
+// Precedence (high → low):
 //
-//	1. Method == initialize / notifications/initialized → legacy
-//	   (these methods don't exist on stateless)
-//	2. Method == server/discover → stateless (doesn't exist on legacy)
-//	3. params._meta protocolVersion present → stateless
-//	4. Mcp-Session-Id HTTP header present → legacy (mid-session call)
-//	5. Otherwise → legacy under Dual mode (backward compat)
+//  1. params._meta protocolVersion present → stateless
+//  2. Method == initialize / notifications/initialized → legacy
+//  3. Method == server/discover → stateless (doesn't exist on legacy)
+//  4. Mcp-Session-Id HTTP header present → legacy (mid-session call)
+//  5. Otherwise → legacy under Dual mode (backward compat)
 //
-// Signal 3 before 4 is a decision (#1628): in Dual mode _meta wins over the
+// Signal 1 comes first so an initialize carrying the stateless envelope
+// reaches the stateless dispatcher, which refuses it with 404 and -32601
+// (#1797). A legacy initialize puts protocolVersion in params, never in
+// _meta, so it still reaches the session wire.
+//
+// Signal 1 before 4 is a decision (#1628): in Dual mode _meta wins over the
 // session id. A client that initialized a session at 2026-07-28 must send
 // _meta on every request, so all its follow-ups reach the stateless
 // dispatcher and its session caps and GET SSE push are never consulted.
@@ -96,20 +100,20 @@ func detectWireKind(r *http.Request, body []byte, req *core.Request, mode statel
 // Mcp-Session-Id header and stdio resolves to the session wire. stdio has no
 // headers, so this is all of its detection.
 func wireKindFromMessage(req *core.Request) wireKind {
-	// Signal 1: distinctly-legacy methods.
+	// Signal 1: params._meta carries a protocolVersion (stateless envelope).
+	if hasStatelessMetaProtocolVersion(req.Params.Raw()) {
+		return wireStateless
+	}
+
+	// Signal 2: distinctly-legacy methods.
 	switch req.Method {
 	case "initialize", "notifications/initialized", "initialized":
 		return wireLegacy
 	}
 
-	// Signal 2: distinctly-stateless methods.
+	// Signal 3: distinctly-stateless methods.
 	switch req.Method {
 	case "server/discover", "subscriptions/listen":
-		return wireStateless
-	}
-
-	// Signal 3: params._meta carries a protocolVersion (stateless envelope).
-	if hasStatelessMetaProtocolVersion(req.Params.Raw()) {
 		return wireStateless
 	}
 	return wireUnknown

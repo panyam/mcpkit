@@ -11,8 +11,9 @@
 #   CONF_VERBOSE  — set to 1 for verbose output
 set -euo pipefail
 
-# Pinned: an unpinned npx picks up each new release mid-CI. Moving to 0.2.0 is #1797.
-CONF_PKG="@modelcontextprotocol/conformance@${MCP_CONFORMANCE_VERSION:-0.2.0-alpha.12}"
+# Pinned: an unpinned npx picks up each new release mid-CI (#1797). Bump it
+# on purpose, and fix what the new release flags in the same change.
+CONF_PKG="@modelcontextprotocol/conformance@${MCP_CONFORMANCE_VERSION:-0.2.0}"
 
 PORT="${CONF_PORT:-18799}"
 SCENARIO="${1:-}"

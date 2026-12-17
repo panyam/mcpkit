@@ -796,6 +796,9 @@ func (d *Dispatcher) handleToolsCall(ctx context.Context, wire wireKind, id json
 	// current round's inputResponses. Current round wins on key collision
 	// so a client correcting an earlier answer can re-send under the same
 	// key. Handler always sees the unified map regardless of round count.
+	if err := checkInputResponses(envelope.InputResponses); err != nil {
+		return core.NewErrorResponse(id, core.ErrCodeInvalidParams, err.Error())
+	}
 	mergedResponses := mergeInputResponses(prevState.Answered, envelope.InputResponses)
 
 	// Server-wide WithToolTimeout, then the per-tool timeout inside it. Nested
@@ -983,7 +986,9 @@ func (d *Dispatcher) handleResourcesRead(ctx context.Context, wire wireKind, id 
 		return core.NewResponse(id, result)
 	}
 
-	return core.NewErrorResponse(id, core.ErrCodeInvalidParams, "unknown resource: "+envelope.URI)
+	// SEP-2164: the data names the URI, so a client can tell which read failed.
+	return core.NewErrorResponseWithData(id, core.ErrCodeInvalidParams, "unknown resource: "+envelope.URI,
+		map[string]string{"uri": envelope.URI})
 }
 
 func (d *Dispatcher) handleResourcesTemplatesList(wire wireKind, id json.RawMessage, params json.RawMessage) *core.Response {
@@ -1143,6 +1148,9 @@ func (d *Dispatcher) handlePromptsGet(ctx context.Context, id json.RawMessage, p
 	if err != nil {
 		return core.NewErrorResponse(id, core.ErrCodeInvalidParams,
 			"invalid requestState: "+err.Error())
+	}
+	if err := checkInputResponses(envelope.InputResponses); err != nil {
+		return core.NewErrorResponse(id, core.ErrCodeInvalidParams, err.Error())
 	}
 	mergedResponses := mergeInputResponses(prevState.Answered, envelope.InputResponses)
 

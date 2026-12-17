@@ -26,8 +26,9 @@
 # The browser groups need Chrome (or Playwright's own Chromium), pnpm and Node.
 set -uo pipefail
 
-# Pinned: an unpinned npx picks up each new release mid-CI. Moving to 0.2.0 is #1797.
-CONF_PKG="@modelcontextprotocol/conformance@${MCP_CONFORMANCE_VERSION:-0.2.0-alpha.12}"
+# Pinned: an unpinned npx picks up each new release mid-CI (#1797). Bump it
+# on purpose, and fix what the new release flags in the same change.
+CONF_PKG="@modelcontextprotocol/conformance@${MCP_CONFORMANCE_VERSION:-0.2.0}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # A run from a git hook inherits GIT_DIR, which would point the clones below at this repo.
 # shellcheck disable=SC2046
