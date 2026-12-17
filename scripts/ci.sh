@@ -25,6 +25,9 @@
 # run ends with one `local-ci-summary:` line, also written to $GITHUB_STEP_SUMMARY on GitHub.
 # The browser groups need Chrome (or Playwright's own Chromium), pnpm and Node.
 set -uo pipefail
+
+# Pinned: an unpinned npx picks up each new release mid-CI. Moving to 0.2.0 is #1797.
+CONF_PKG="@modelcontextprotocol/conformance@${MCP_CONFORMANCE_VERSION:-0.2.0-alpha.12}"
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # A run from a git hook inherits GIT_DIR, which would point the clones below at this repo.
 # shellcheck disable=SC2046
@@ -88,7 +91,7 @@ conformance_suite() {
     kill -0 "$pid" 2>/dev/null || { echo "testserver exited:"; cat "$bin/testserver.log"; rm -rf "$bin"; return 1; }
     sleep 1
   done
-  npx -y @modelcontextprotocol/conformance server --url "http://localhost:$port/mcp" --expected-failures conformance/baseline.yml
+  npx -y "$CONF_PKG" server --url "http://localhost:$port/mcp" --expected-failures conformance/baseline.yml
   rc=$?
   kill "$pid" 2>/dev/null
   wait "$pid" 2>/dev/null
