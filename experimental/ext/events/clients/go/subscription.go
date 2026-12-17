@@ -235,7 +235,7 @@ func Unsubscribe(ctx context.Context, sess *client.Client, name, callbackURL str
 	if len(arguments) > 0 {
 		params["arguments"] = arguments
 	}
-	_, err := sess.Call(ctx, "events/unsubscribe", params)
+	_, err := callNamed(ctx, sess, nil, "events/unsubscribe", params)
 	return err
 }
 
@@ -278,7 +278,7 @@ func (s *Subscription) subscribe() error {
 		params["ttlMs"] = *s.opts.TTLMs
 	}
 
-	resp, err := s.sess.Call(context.Background(), "events/subscribe", params)
+	resp, err := callNamed(context.Background(), s.sess, nil, "events/subscribe", params)
 	if err != nil {
 		return err
 	}

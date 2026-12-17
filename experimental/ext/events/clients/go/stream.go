@@ -327,7 +327,7 @@ func (st *streamState) open(ctx context.Context, sess *client.Client, params map
 	hook := st.hook(func() { activeOnce.Do(func() { close(a.active) }) })
 	safeGo("eventsclient.stream.call", func() {
 		cc := client.NewCallContext(actx).WithNotifyHook(hook)
-		_, err := sess.CallContext(actx, cc, "events/stream", params)
+		_, err := callNamed(actx, sess, cc, "events/stream", params)
 		a.done <- err
 	})
 	return a
