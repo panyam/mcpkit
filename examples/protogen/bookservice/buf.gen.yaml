@@ -5,7 +5,7 @@ plugins:
     opt: paths=source_relative
   # protoc-gen-mcp lives in protokit (panyam/protokit#37). go run pins it to the
   # protokit/mcp version this example's go.mod requires.
-  - local: ["go", "run", "github.com/panyam/protokit/mcp/cmd/protoc-gen-mcp@v0.5.1"]
+  - local: ["go", "run", "github.com/panyam/protokit/mcp/cmd/protoc-gen-mcp@v0.5.2"]
     out: gen
     opt:
       - paths=source_relative
