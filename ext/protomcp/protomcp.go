@@ -42,7 +42,9 @@ func New(srv *server.Server) *Server {
 }
 
 // AddTool registers t as an mcpkit tool. An empty OutputSchema stays unset. Each set hint in
-// t.Annotations becomes the spec's key in ToolDef.Annotations, such as readOnlyHint.
+// t.Annotations becomes the spec's key in ToolDef.Annotations, such as readOnlyHint. t.Meta
+// goes to _meta through core.ToolMeta.Extra, so a strict profile's io.protokit/schemaProfile key
+// reaches the client.
 func (s *Server) AddTool(t runtime.Tool) error {
 	def := core.ToolDef{
 		Name:        t.Name,
@@ -54,6 +56,13 @@ func (s *Server) AddTool(t runtime.Tool) error {
 		def.OutputSchema = json.RawMessage(t.OutputSchema)
 	}
 	def.Annotations = annotations(t.Annotations)
+	if len(t.Meta) > 0 {
+		extra := make(map[string]any, len(t.Meta))
+		for k, v := range t.Meta {
+			extra[k] = v
+		}
+		def.Meta = &core.ToolMeta{Extra: extra}
+	}
 	handler := t.Handler
 	s.srv.RegisterTool(def, func(ctx core.ToolContext, req core.ToolRequest) (core.ToolResponse, error) {
 		result, err := handler(runtime.WithSession(ctx, toolSession{ctx}), req.Arguments)

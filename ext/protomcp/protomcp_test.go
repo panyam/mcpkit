@@ -215,3 +215,23 @@ func TestToolHintsReachTheClient(t *testing.T) {
 	assert.Equal(t, map[string]any{"readOnlyHint": true, "openWorldHint": false}, tools[0].Annotations)
 	assert.Empty(t, tools[1].Annotations)
 }
+
+// TestStrictProfileReachesTheClient registers a generated-style tool with a strict profile and
+// checks the profile's _meta key on tools/list.
+func TestStrictProfileReachesTheClient(t *testing.T) {
+	c := newPair(t, func(s *protomcp.Server) {
+		require.NoError(t, s.AddTool(runtime.Tool{
+			Name:        "tagged",
+			InputSchema: json.RawMessage(`{"type":"object"}`),
+			Meta:        map[string]any{runtime.ProfileMetaKey: runtime.Anthropic.Name},
+			Handler: func(context.Context, json.RawMessage) (runtime.ToolResult, error) {
+				return runtime.TextResult("ok"), nil
+			},
+		}))
+	})
+	tools, err := c.ListTools(t.Context())
+	require.NoError(t, err)
+	require.Len(t, tools, 1)
+	require.NotNil(t, tools[0].Meta)
+	assert.Equal(t, "anthropic-strict", tools[0].Meta.Extra[runtime.ProfileMetaKey])
+}
