@@ -70,3 +70,17 @@ test-events-telegram: ## events/telegram
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-34s\033[0m %s\n", $$1, $$2}'
+
+# The shared local Grafana stack (goapplib's grafana/otel-lgtm) and mcpkit's dashboards (#1775).
+# Not part of `test`: these need Docker.
+.PHONY: lgtm lgtm-up lgtm-down lgtm-status lgtm-network
+lgtm: ## Start the shared Grafana stack if needed, and load the mcpkit dashboards into its folder mcpkit
+	@bash $(EXAMPLES_DIR)/../scripts/lgtm.sh dashboards
+lgtm-up: ## Start the shared Grafana stack (Grafana :3000, OTLP :4317 gRPC, :4318 HTTP)
+	@bash $(EXAMPLES_DIR)/../scripts/lgtm.sh up
+lgtm-down: ## Stop the shared Grafana stack; its data stays in its volume
+	@bash $(EXAMPLES_DIR)/../scripts/lgtm.sh down
+lgtm-status: ## Say whether the shared Grafana stack is running, and its URLs
+	@bash $(EXAMPLES_DIR)/../scripts/lgtm.sh status
+lgtm-network: ## Put the stack on the mcpkit network as mcpkit-otel-collector, for compose examples
+	@bash $(EXAMPLES_DIR)/../scripts/lgtm.sh network

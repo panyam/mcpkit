@@ -28,7 +28,7 @@
         "type": "query",
         "datasource": {
           "type": "prometheus",
-          "uid": "mimir"
+          "uid": "prometheus"
         },
         "label": "Service",
         "query": "label_values(agent_turns_total, service_name)",
@@ -47,7 +47,7 @@
         "type": "query",
         "datasource": {
           "type": "prometheus",
-          "uid": "mimir"
+          "uid": "prometheus"
         },
         "label": "Tool",
         "query": "label_values(agent_tool_calls_total{service_name=~\"$service\"}, tool)",
@@ -83,7 +83,7 @@
       "description": "Completed agent turns per second, split by the model's finish reason.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "prometheus"
       },
       "gridPos": {
         "h": 8,
@@ -125,7 +125,7 @@
           "legendFormat": "{{agent_finish_reason}}",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         }
       ]
@@ -137,7 +137,7 @@
       "description": "Wall-clock time per turn.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "prometheus"
       },
       "gridPos": {
         "h": 8,
@@ -179,7 +179,7 @@
           "legendFormat": "p50",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         },
         {
@@ -188,7 +188,7 @@
           "legendFormat": "p95",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         }
       ]
@@ -200,7 +200,7 @@
       "description": "Model round-trips per turn \u2014 a proxy for tool-loop depth.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "prometheus"
       },
       "gridPos": {
         "h": 8,
@@ -242,7 +242,7 @@
           "legendFormat": "steps/turn",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         }
       ]
@@ -266,7 +266,7 @@
       "description": "Input vs output tokens per second across turns.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "prometheus"
       },
       "gridPos": {
         "h": 8,
@@ -308,7 +308,7 @@
           "legendFormat": "{{direction}}",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         }
       ]
@@ -320,7 +320,7 @@
       "description": "Total token spend rate.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "prometheus"
       },
       "gridPos": {
         "h": 8,
@@ -368,7 +368,7 @@
           "legendFormat": "tokens/min",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         }
       ]
@@ -392,7 +392,7 @@
       "description": "Tool calls per second by terminal status: ok / error / tool_error / denied / cancelled / unavailable.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "prometheus"
       },
       "gridPos": {
         "h": 8,
@@ -434,7 +434,7 @@
           "legendFormat": "{{status}}",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         }
       ]
@@ -446,7 +446,7 @@
       "description": "Share of tool calls ending in error or tool_error. Denials/cancellations are excluded (user-driven, not failures).",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "prometheus"
       },
       "gridPos": {
         "h": 8,
@@ -502,7 +502,7 @@
           "legendFormat": "fail ratio",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         }
       ]
@@ -514,7 +514,7 @@
       "description": "95th-percentile tool-call wall-clock time per tool.",
       "datasource": {
         "type": "prometheus",
-        "uid": "mimir"
+        "uid": "prometheus"
       },
       "gridPos": {
         "h": 8,
@@ -556,7 +556,7 @@
           "legendFormat": "{{tool}}",
           "datasource": {
             "type": "prometheus",
-            "uid": "mimir"
+            "uid": "prometheus"
           }
         }
       ]
