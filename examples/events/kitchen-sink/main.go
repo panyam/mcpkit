@@ -299,6 +299,7 @@ func buildServerWith(addr string, tp core.TracerProvider, conformanceEvents bool
 			quota: quota, registry: eventsRegistry,
 		})
 		registerRestartControls(srv, rt)
+		registerRetryControl(srv, rt.retry)
 		log.Printf("[conformance] events control tools registered; this is not a demo path")
 	}
 	return &wiredServer{
