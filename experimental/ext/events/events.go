@@ -237,12 +237,23 @@ type Config struct {
 	// Temporary. It goes once ChatGPT reads the extensions map (#1511).
 	ChatGPTCompat bool
 
-	// StreamHeartbeatInterval is how often events/stream emits
-	// notifications/events/heartbeat (per SEP-3415 §"Push-Based Delivery"
-	// → "Lifecycle" → "Heartbeat" L294). Zero or negative defaults to
-	// the spec-recommended 30s. Override to a smaller value in tests
-	// that need to observe heartbeats quickly.
+	// StreamHeartbeatInterval is the heartbeat interval events/stream grants
+	// a client that suggests none (SEP-3415 § Push-Based Delivery →
+	// Lifecycle → Heartbeat interval). Zero or negative defaults to the
+	// recommended 30s. The grant goes out as heartbeatMs on every
+	// notifications/events/active, and a heartbeat follows whenever the grant
+	// passes with no other frame. Override to a smaller value in tests that
+	// need to observe heartbeats quickly.
 	StreamHeartbeatInterval time.Duration
+
+	// StreamHeartbeatMin and StreamHeartbeatMax bound a client's suggested
+	// heartbeatMs: a suggestion outside them is clamped, and the clamped
+	// value is the grant. Zero means 1s and 60s. Keep the maximum below the
+	// idle timeout of any load balancer in front of the server, which
+	// commonly closes idle connections after 60 to 100 seconds. A default
+	// outside the bounds widens them to include it.
+	StreamHeartbeatMin time.Duration
+	StreamHeartbeatMax time.Duration
 
 	// PollLeases tracks poll-mode subscriptions as ephemeral leases
 	// so on_subscribe / on_unsubscribe can fire consistently across
@@ -507,7 +518,7 @@ func Register(cfg Config) *Registry {
 
 	registerList(srv, reg)
 	registerPoll(srv, reg, cfg.UnsafeAnonymousPrincipal, leases, quota)
-	registerStream(srv, reg, cfg.UnsafeAnonymousPrincipal, cfg.StreamHeartbeatInterval, idx, quota)
+	registerStream(srv, reg, cfg.UnsafeAnonymousPrincipal, newHeartbeatPolicy(cfg), idx, quota)
 	if webhooks != nil {
 		registerSubscribe(srv, reg, webhooks, cfg.UnsafeAnonymousPrincipal, idx, quota)
 		registerUnsubscribe(srv, webhooks, cfg.UnsafeAnonymousPrincipal)
