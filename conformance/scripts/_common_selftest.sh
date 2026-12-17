@@ -25,10 +25,12 @@ TMP=$(mktemp -d -t conf-common-selftest.XXXXXX)
 (require_port_free "$PORT") >/dev/null 2>&1
 check "require_port_free passes on a free port" 0 $?
 
+# The listener never accepts, so each probe below fills a backlog slot. With
+# listen(1), macOS refused require_port_free's connect and it saw a free port.
 python3 -c "
 import socket, time
 s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-s.bind(('127.0.0.1', $PORT)); s.listen(1); time.sleep(30)" &
+s.bind(('127.0.0.1', $PORT)); s.listen(16); time.sleep(30)" &
 LISTENER=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do
     (exec 3<>"/dev/tcp/127.0.0.1/${PORT}") 2>/dev/null && break
