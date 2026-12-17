@@ -27,6 +27,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -49,6 +50,13 @@ type StreamOptions struct {
 	// Zero means no floor. Sent as the `maxAgeMs` integer; resolution is
 	// milliseconds, and sub-millisecond precision is dropped on the wire.
 	MaxAge time.Duration
+
+	// Heartbeat is the heartbeat interval to suggest to the server, sent as
+	// `heartbeatMs` on every events/stream (SEP-3415 § Lifecycle → Heartbeat
+	// interval). Zero suggests nothing and leaves the choice to the server.
+	// The server's grant on notifications/events/active is authoritative,
+	// and the stream counts as dead after three grants of silence.
+	Heartbeat time.Duration
 
 	// Arguments is the per-subscription parameter bag the server's EventDef
 	// hooks (Match / Transform / OnSubscribe / OnUnsubscribe) consume.
@@ -115,10 +123,10 @@ type StreamCall struct {
 	err    atomic.Pointer[error]
 }
 
-// assumedHeartbeatInterval stands in for the server's heartbeat interval until
-// two heartbeats have been seen. The server never announces its interval, and
-// SEP-3415 caps it at 30 seconds, so before calibration a stream counts as dead
-// after a full minute of silence.
+// assumedHeartbeatInterval stands in for the heartbeat interval of a server
+// that grants none, until two heartbeats have been seen. SEP-3415 recommends
+// 30 seconds as the default, so before calibration such a stream counts as
+// dead after a full minute of silence.
 const assumedHeartbeatInterval = 30 * time.Second
 
 // Bounds of the backoff between reconnect attempts that fail at the transport.
@@ -133,10 +141,11 @@ const (
 // the call fails immediately (e.g., -32023 NotFound, -32024
 // Forbidden, -32026 Unsupported).
 //
-// Reconnect: SEP-3415 says a client that has heard neither an event nor a
-// heartbeat for more than twice the heartbeat interval SHOULD treat the
-// stream as dead and reconnect with its cursor. The interval is never
-// announced, so Stream measures it as the largest gap between consecutive
+// Reconnect: SEP-3415 says a client that has received no message for three
+// times the granted heartbeatMs, counted from notifications/events/active,
+// SHOULD treat the stream as dead and reconnect with its cursor. Stream reads
+// the grant from each active. A server that grants nothing predates Final,
+// so for it Stream falls back to twice the largest gap between consecutive
 // heartbeats (assumedHeartbeatInterval until two have arrived). When the
 // stream goes that quiet, or its connection drops without Stop being called,
 // Stream opens a new events/stream call carrying the last cursor any frame
@@ -144,7 +153,9 @@ const (
 // explicit cursor:null rather than replaying from anything. Transport failures
 // are retried with exponential backoff. A reconnect the server answers with a
 // JSON-RPC error ends the stream with that error, since it is an answer and not
-// an outage. notifications/events/terminated, a normal final result, and Stop
+// an outage. Every reconnect waits a random time between zero and the current
+// backoff first, so that a server restart does not bring every client back at
+// the same moment. notifications/events/terminated, a normal final result, and Stop
 // all end the stream without reconnecting. Set
 // StreamOptions.DisableReconnect for the single-call behavior.
 //
@@ -270,6 +281,7 @@ type streamState struct {
 	lastFrame     time.Time
 	lastHeartbeat time.Time // previous heartbeat in the current call
 	maxGap        time.Duration
+	grant         time.Duration // heartbeatMs from the latest active; 0 when none
 }
 
 // params builds an events/stream request. The first call follows
@@ -292,6 +304,9 @@ func (st *streamState) params(initial bool) map[string]any {
 	}
 	if st.opts.MaxAge > 0 {
 		p["maxAgeMs"] = st.opts.MaxAge.Milliseconds()
+	}
+	if st.opts.Heartbeat > 0 {
+		p["heartbeatMs"] = st.opts.Heartbeat.Milliseconds()
 	}
 	if len(st.opts.Arguments) > 0 {
 		p["arguments"] = st.opts.Arguments
@@ -346,6 +361,11 @@ func (st *streamState) watch(ctx context.Context, a *callAttempt) (err error, de
 func (st *streamState) reconnect(ctx context.Context, sess *client.Client) (*callAttempt, error) {
 	backoff := reconnectBackoffMin
 	for {
+		select {
+		case <-time.After(reconnectWait(backoff)):
+		case <-ctx.Done():
+			return nil, nil
+		}
 		a := st.open(ctx, sess, st.params(false))
 		select {
 		case <-a.active:
@@ -367,13 +387,13 @@ func (st *streamState) reconnect(ctx context.Context, sess *client.Client) (*cal
 			<-a.done
 			return nil, nil
 		}
-		select {
-		case <-time.After(backoff):
-		case <-ctx.Done():
-			return nil, nil
-		}
 		backoff = min(backoff*2, reconnectBackoffMax)
 	}
+}
+
+// reconnectWait is full jitter: a uniform wait between zero and backoff.
+func reconnectWait(backoff time.Duration) time.Duration {
+	return rand.N(backoff + 1)
 }
 
 func (st *streamState) isTerminated() bool {
@@ -388,11 +408,15 @@ func (st *streamState) silentFor() time.Duration {
 	return time.Since(st.lastFrame)
 }
 
-// deadAfter is twice the calibrated heartbeat interval.
+// deadAfter is three times the granted heartbeat interval, or twice the
+// calibrated one when the server granted none.
 func (st *streamState) deadAfter() time.Duration {
 	st.mu.Lock()
-	gap := st.maxGap
+	gap, grant := st.maxGap, st.grant
 	st.mu.Unlock()
+	if grant > 0 {
+		return 3 * grant
+	}
 	if gap <= 0 {
 		gap = assumedHeartbeatInterval
 	}
@@ -432,6 +456,9 @@ func (st *streamState) hook(onActive func()) func(string, json.RawMessage) {
 			_ = json.Unmarshal(params, &p)
 			st.frame(false, p.Cursor, true)
 			st.mu.Lock()
+			if p.HeartbeatMs != nil && *p.HeartbeatMs > 0 {
+				st.grant = time.Duration(*p.HeartbeatMs) * time.Millisecond
+			}
 			first := !st.activeSeen
 			st.activeSeen = true
 			st.mu.Unlock()
@@ -495,9 +522,10 @@ func (st *streamState) hook(onActive func()) func(string, json.RawMessage) {
 // --- wire param shapes (mirrors stream.go server-side) ---
 
 type activeWire struct {
-	RequestID json.RawMessage `json:"requestId"`
-	Cursor    *string         `json:"cursor"`
-	Truncated bool            `json:"truncated,omitempty"`
+	RequestID   json.RawMessage `json:"requestId"`
+	Cursor      *string         `json:"cursor"`
+	Truncated   bool            `json:"truncated,omitempty"`
+	HeartbeatMs *int64          `json:"heartbeatMs,omitempty"`
 }
 
 type heartbeatWire struct {
