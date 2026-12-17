@@ -391,6 +391,19 @@ func Register(cfg Config) *Registry {
 	// registered yet, so a server that starts empty and grows still tells its
 	// clients.
 	srv.RegisterExtension(EventsExtension{ListChanged: true, DeclareTopLevel: cfg.ChatGPTCompat})
+
+	// SEP-3415 § Custom headers from subscription arguments: on the four
+	// named methods, an inputSchema property annotated with x-mcp-header must
+	// be mirrored by its Mcp-Param-{Name} header. The server's transport
+	// checks that before dispatch, against the descriptor events/list
+	// advertises (schema overrides included).
+	paramSchema := func(name string) (any, bool) {
+		def, ok := reg.Def(name)
+		return def.InputSchema, ok
+	}
+	for _, method := range []string{"events/poll", "events/stream", "events/subscribe", "events/unsubscribe"} {
+		srv.SetParamSchemaResolver(method, paramSchema)
+	}
 	if cfg.Webhooks != nil {
 		cfg.Webhooks.publishOnCard(srv)
 	}
