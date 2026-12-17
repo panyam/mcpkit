@@ -11,6 +11,9 @@
 #   CONF_VERBOSE  — set to 1 for verbose output
 set -euo pipefail
 
+# Pinned: an unpinned npx picks up each new release mid-CI. Moving to 0.2.0 is #1797.
+CONF_PKG="@modelcontextprotocol/conformance@${MCP_CONFORMANCE_VERSION:-0.2.0-alpha.12}"
+
 PORT="${CONF_PORT:-18799}"
 SCENARIO="${1:-}"
 SERVER_PID=""
@@ -71,7 +74,7 @@ if ! kill -0 "$SERVER_PID" 2>/dev/null; then
 fi
 
 # Build conformance command
-CONF_CMD="npx -y @modelcontextprotocol/conformance server --url http://localhost:$PORT/mcp"
+CONF_CMD="npx -y $CONF_PKG server --url http://localhost:$PORT/mcp"
 
 if [ -f "$BASELINE" ]; then
     CONF_CMD="$CONF_CMD --expected-failures $BASELINE"

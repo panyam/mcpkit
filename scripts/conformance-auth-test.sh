@@ -15,6 +15,9 @@
 #   CONF_VERBOSE  — set to 1 for verbose output
 set -euo pipefail
 
+# Pinned: an unpinned npx picks up each new release mid-CI. Moving to 0.2.0 is #1797.
+CONF_PKG="@modelcontextprotocol/conformance@${MCP_CONFORMANCE_VERSION:-0.2.0-alpha.12}"
+
 SCENARIO="${1:-}"
 BASELINE="conformance/baseline.yml"
 
@@ -37,12 +40,12 @@ if [ ! -d "cmd/testclient" ]; then
     echo "  22 scenarios total (14 required, 2 back-compat, 3 extensions, 3 draft)"
     echo ""
     echo "To run manually once implemented:"
-    echo "  npx @modelcontextprotocol/conformance client --suite auth --command \"$CLIENT_CMD\""
+    echo "  npx $CONF_PKG client --suite auth --command \"$CLIENT_CMD\""
     exit 0
 fi
 
 # Build conformance command
-CONF_CMD="npx -y @modelcontextprotocol/conformance client --suite auth --command \"$CLIENT_CMD\""
+CONF_CMD="npx -y $CONF_PKG client --suite auth --command \"$CLIENT_CMD\""
 
 if [ -f "$BASELINE" ]; then
     CONF_CMD="$CONF_CMD --expected-failures $BASELINE"
