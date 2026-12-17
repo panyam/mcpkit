@@ -41,7 +41,8 @@ func New(srv *server.Server) *Server {
 	return &Server{srv: srv}
 }
 
-// AddTool registers t as an mcpkit tool. An empty OutputSchema stays unset.
+// AddTool registers t as an mcpkit tool. An empty OutputSchema stays unset. Each set hint in
+// t.Annotations becomes the spec's key in ToolDef.Annotations, such as readOnlyHint.
 func (s *Server) AddTool(t runtime.Tool) error {
 	def := core.ToolDef{
 		Name:        t.Name,
@@ -52,6 +53,7 @@ func (s *Server) AddTool(t runtime.Tool) error {
 	if len(t.OutputSchema) > 0 {
 		def.OutputSchema = json.RawMessage(t.OutputSchema)
 	}
+	def.Annotations = annotations(t.Annotations)
 	handler := t.Handler
 	s.srv.RegisterTool(def, func(ctx core.ToolContext, req core.ToolRequest) (core.ToolResponse, error) {
 		result, err := handler(runtime.WithSession(ctx, toolSession{ctx}), req.Arguments)
@@ -253,4 +255,27 @@ func promptResult(r runtime.PromptResult) core.PromptResult {
 		msgs = append(msgs, core.PromptMessage{Role: m.Role, Content: toCoreContent(m.Content)})
 	}
 	return core.PromptResult{Description: r.Description, Messages: msgs}
+}
+
+// annotations returns a's hints under the spec's keys, leaving out unset ones. It returns nil
+// when no hint is set, so tools/list omits the annotations object.
+func annotations(a *runtime.ToolAnnotations) map[string]any {
+	if a == nil {
+		return nil
+	}
+	out := map[string]any{}
+	for key, v := range map[string]*bool{
+		"readOnlyHint":    a.ReadOnlyHint,
+		"destructiveHint": a.DestructiveHint,
+		"idempotentHint":  a.IdempotentHint,
+		"openWorldHint":   a.OpenWorldHint,
+	} {
+		if v != nil {
+			out[key] = *v
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
