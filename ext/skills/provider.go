@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"mime"
 	"path"
 	"sort"
@@ -42,6 +43,7 @@ type Provider struct {
 
 	notifyMu      sync.Mutex
 	pendingPaths  map[string]PathChangeEntry
+	rescanPending bool
 	flushTimer    *time.Timer
 	lastBroadcast time.Time
 	closed        bool
@@ -466,10 +468,18 @@ func (p *Provider) NotifyChanged(paths ...string) error {
 //
 // An event with ChangeActionCreated or ChangeActionDeleted, or one whose
 // path ends in SKILL.md, can change the set of skills or their
-// frontmatter, so NotifyChangedEvents walks the FS again first, as
-// Refresh does. A plain modify of any other file skips the walk, because
-// reads already go to the FS. A failed walk keeps the previous catalog;
-// the broadcast still goes out and the walk's error is returned.
+// frontmatter, so the FS gets walked again, as Refresh does. A plain
+// modify of any other file skips the walk, because reads already go to
+// the FS. A failed walk keeps the previous catalog, and the broadcast
+// still goes out.
+//
+// With a coalesce window and a bound server, the walk waits for the
+// flush, so a burst of events costs one walk. The flush bumps the version
+// again after the walk, and the broadcast reports that version, so no
+// client keeps the old catalog under the final version. A failed walk in
+// the flush goes to WithFSWatcherErrorHandler, if one is set, and to
+// slog. Otherwise the walk runs before NotifyChangedEvents returns, and
+// its error is returned.
 //
 // # Lifecycle
 //
@@ -478,10 +488,31 @@ func (p *Provider) NotifyChanged(paths ...string) error {
 // Indexer cache invalidation still fire but broadcasts are suppressed.
 func (p *Provider) NotifyChangedEvents(events ...PathChange) error {
 	var rerr error
-	if needsRescan(events) {
+	if needsRescan(events) && !p.deferRescan() {
 		rerr = p.rescan()
 	}
 	return errors.Join(rerr, p.notifyChanged(events))
+}
+
+// deferRescan marks a walk for the next flush and reports true, when a
+// flush is sure to come: a coalesce window is set and a server is bound.
+func (p *Provider) deferRescan() bool {
+	if p.cfg.coalesceWindow <= 0 {
+		return false
+	}
+	p.versionMu.RLock()
+	bound := p.srv != nil
+	p.versionMu.RUnlock()
+	if !bound {
+		return false
+	}
+	p.notifyMu.Lock()
+	defer p.notifyMu.Unlock()
+	if p.closed || p.draining {
+		return false
+	}
+	p.rescanPending = true
+	return true
 }
 
 // needsRescan reports whether events can change which skills exist or
@@ -686,12 +717,17 @@ func (p *Provider) flush() {
 	}
 	pending := p.pendingPaths
 	p.pendingPaths = nil
+	rescan := p.rescanPending
+	p.rescanPending = false
 	p.lastBroadcast = now
 	srv := p.srv
 	p.notifyMu.Unlock()
 
 	if srv == nil {
 		return
+	}
+	if rescan {
+		p.flushRescan()
 	}
 
 	p.versionMu.RLock()
@@ -708,6 +744,26 @@ func (p *Provider) flush() {
 		},
 	}
 	srv.Broadcast(context.Background(), "notifications/resources/list_changed", params)
+}
+
+// flushRescan runs a walk that NotifyChangedEvents deferred. On success it
+// bumps the version and invalidates the Indexer, since both moved before
+// the catalog did.
+func (p *Provider) flushRescan() {
+	if err := p.rescan(); err != nil {
+		slog.Warn("skills: rescan failed; the previous catalog keeps serving", "err", err)
+		if h := p.cfg.fsWatcherErrHandler; h != nil {
+			h(fmt.Errorf("skills: rescan: %w", err))
+		}
+		return
+	}
+	p.versionMu.Lock()
+	p.version++
+	idx := p.indexer
+	p.versionMu.Unlock()
+	if idx != nil {
+		idx.Invalidate()
+	}
 }
 
 // skillURIValidationMiddleware short-circuits resources/read and

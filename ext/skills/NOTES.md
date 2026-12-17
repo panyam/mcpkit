@@ -335,6 +335,14 @@ The Provider's own coalesced `list_changed` is the only one a client sees.
 files would send three bare notifications and break `WithMinBroadcastInterval`.
 `TestRefresh_OneBroadcastPerRescan` counts 7 broadcasts with the per-item calls and 1 with the swap.
 
+With a coalesce window and a bound server, `NotifyChangedEvents` only marks a walk pending, and
+the flush walks once. A `git checkout` across 300 skills sends 300 created events, and they cost one
+walk instead of 300. The version still moves on each event, so a polling client sees the change at
+once. The flush bumps it again after the walk. Without that second bump, a client that polled
+between the event and the walk would cache the old catalog under the final version. A walk in the
+flush has no caller, so its error goes to `WithFSWatcherErrorHandler` and to `slog`.
+`Refresh`, a zero window and an unbound Provider still walk before returning, and return the error.
+
 The watcher adds a new directory to its watch set before it notifies. A `SKILL.md` written before
 the watch existed is found by the rescan, and one written after raises its own event.
 
