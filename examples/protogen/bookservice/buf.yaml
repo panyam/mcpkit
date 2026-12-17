@@ -3,4 +3,4 @@ modules:
   - path: proto
 deps:
   - buf.build/protocolbuffers/wellknowntypes
-  - buf.build/mcpkit/protogen
+  - buf.build/protokit/mcp

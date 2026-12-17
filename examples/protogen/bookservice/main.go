@@ -1,14 +1,18 @@
-// Example MCP server generated from proto annotations using protoc-gen-go-mcp.
+// Example MCP server generated from proto annotations using protokit's protoc-gen-mcp,
+// registered with mcpkit through ext/protomcp.
 // Demonstrates all three MCP primitives: tools, resources, and prompts.
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
 
 	"github.com/panyam/mcpkit/core"
+	"github.com/panyam/mcpkit/ext/protomcp"
 	"github.com/panyam/mcpkit/server"
+	"github.com/panyam/protokit/mcp/runtime"
 
 	booksv1 "github.com/panyam/mcpkit/examples/protogen/bookservice/gen/bookservice/v1"
 )
@@ -17,7 +21,7 @@ import (
 // and BookServiceMCPPromptServer interfaces.
 type bookService struct{}
 
-func (s *bookService) SearchBooks(_ core.ToolContext, req *booksv1.SearchBooksRequest) (*booksv1.SearchBooksResponse, error) {
+func (s *bookService) SearchBooks(_ context.Context, req *booksv1.SearchBooksRequest) (*booksv1.SearchBooksResponse, error) {
 	var results []*booksv1.Book
 	query := strings.ToLower(req.Query)
 	for _, b := range catalog {
@@ -40,7 +44,7 @@ func (s *bookService) SearchBooks(_ core.ToolContext, req *booksv1.SearchBooksRe
 	return &booksv1.SearchBooksResponse{Results: results, Total: int32(len(results))}, nil
 }
 
-func (s *bookService) GetBook(_ core.ResourceContext, req *booksv1.GetBookRequest) (*booksv1.GetBookResponse, error) {
+func (s *bookService) GetBook(_ context.Context, req *booksv1.GetBookRequest) (*booksv1.GetBookResponse, error) {
 	for _, b := range catalog {
 		if b.Id == req.BookId {
 			return &booksv1.GetBookResponse{Book: b}, nil
@@ -49,7 +53,7 @@ func (s *bookService) GetBook(_ core.ResourceContext, req *booksv1.GetBookReques
 	return nil, fmt.Errorf("book %q not found", req.BookId)
 }
 
-func (s *bookService) GetAuthorBooks(_ core.ResourceContext, req *booksv1.GetAuthorBooksRequest) (*booksv1.GetAuthorBooksResponse, error) {
+func (s *bookService) GetAuthorBooks(_ context.Context, req *booksv1.GetAuthorBooksRequest) (*booksv1.GetAuthorBooksResponse, error) {
 	var books []*booksv1.Book
 	for _, b := range catalog {
 		if b.Author == req.AuthorId {
@@ -70,7 +74,7 @@ func authorList() string {
 	return strings.Join(ids, ", ")
 }
 
-func (s *bookService) SummarizeBook(_ core.PromptContext, req *booksv1.SummarizeBookRequest) (*booksv1.SummarizeBookResponse, error) {
+func (s *bookService) SummarizeBook(_ context.Context, req *booksv1.SummarizeBookRequest) (*booksv1.SummarizeBookResponse, error) {
 	for _, b := range catalog {
 		if b.Id == req.BookId {
 			return &booksv1.SummarizeBookResponse{
@@ -81,7 +85,7 @@ func (s *bookService) SummarizeBook(_ core.PromptContext, req *booksv1.Summarize
 	return nil, fmt.Errorf("book %q not found", req.BookId)
 }
 
-func (s *bookService) RecommendBooks(_ core.PromptContext, req *booksv1.RecommendBooksRequest) (*booksv1.RecommendBooksResponse, error) {
+func (s *bookService) RecommendBooks(_ context.Context, req *booksv1.RecommendBooksRequest) (*booksv1.RecommendBooksResponse, error) {
 	var recs []*booksv1.Book
 	for _, b := range catalog {
 		if req.Genre != "" && b.Genre != req.Genre {
@@ -101,7 +105,7 @@ func (s *bookService) RecommendBooks(_ core.PromptContext, req *booksv1.Recommen
 // ReviewBook demonstrates sampling + elicitation in a tool handler.
 // Uses the generated SampleForReviewBook() to ask the LLM to write a review,
 // then ElicitReviewApproval() to get user confirmation before returning.
-func (s *bookService) ReviewBook(ctx core.ToolContext, req *booksv1.ReviewBookRequest) (*booksv1.ReviewBookResponse, error) {
+func (s *bookService) ReviewBook(ctx context.Context, req *booksv1.ReviewBookRequest) (*booksv1.ReviewBookResponse, error) {
 	var book *booksv1.Book
 	for _, b := range catalog {
 		if b.Id == req.BookId {
@@ -115,9 +119,9 @@ func (s *bookService) ReviewBook(ctx core.ToolContext, req *booksv1.ReviewBookRe
 
 	// Step 1: Use sampling to ask the LLM to generate a review.
 	reviewText := fmt.Sprintf("A compelling read: %s by %s", book.Title, authors[book.Author])
-	sampleResult, err := booksv1.SampleForReviewBook(ctx, []core.SamplingMessage{{
+	sampleResult, err := booksv1.SampleForReviewBook(ctx, []runtime.SamplingMessage{{
 		Role: "user",
-		Content: core.Content{Type: "text", Text: fmt.Sprintf(
+		Content: runtime.Content{Type: "text", Text: fmt.Sprintf(
 			"Write a brief review of '%s' by %s. Synopsis: %s",
 			book.Title, authors[book.Author], book.Synopsis,
 		)},
@@ -145,7 +149,7 @@ func (s *bookService) ReviewBook(ctx core.ToolContext, req *booksv1.ReviewBookRe
 
 // CompleteBookId returns book ID suggestions matching the partial input.
 // Matches on ID prefix, title substring, or author name.
-func (s *bookService) CompleteBookId(_ core.PromptContext, _ core.CompletionRef, arg core.CompletionArgument) (core.CompletionResult, error) {
+func (s *bookService) CompleteBookId(_ context.Context, _ runtime.CompletionRef, arg runtime.CompletionArgument) (runtime.CompletionResult, error) {
 	var values []string
 	query := strings.ToLower(arg.Value)
 	for _, b := range catalog {
@@ -155,11 +159,27 @@ func (s *bookService) CompleteBookId(_ core.PromptContext, _ core.CompletionRef,
 			values = append(values, b.Id)
 		}
 	}
-	return core.CompletionResult{
+	return runtime.CompletionResult{
 		Values:  values,
 		Total:   len(values),
 		HasMore: false,
 	}, nil
+}
+
+// register adds every generated BookService registration to srv through the mcpkit adapter.
+func register(srv *server.Server, impl *bookService) error {
+	adapter := protomcp.New(srv)
+	for _, add := range []func() error{
+		func() error { return booksv1.RegisterBookServiceMCP(adapter, impl) },
+		func() error { return booksv1.RegisterBookServiceMCPResources(adapter, impl) },
+		func() error { return booksv1.RegisterBookServiceMCPPrompts(adapter, impl) },
+		func() error { return booksv1.RegisterBookServiceMCPCompletions(adapter, impl) },
+	} {
+		if err := add(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func main() {
@@ -171,10 +191,9 @@ func main() {
 	})
 
 	// Register all MCP primitives from the generated code.
-	booksv1.RegisterBookServiceMCP(srv, impl)
-	booksv1.RegisterBookServiceMCPResources(srv, impl)
-	booksv1.RegisterBookServiceMCPPrompts(srv, impl)
-	booksv1.RegisterBookServiceMCPCompletions(srv, impl)
+	if err := register(srv, impl); err != nil {
+		log.Fatalf("register: %v", err)
+	}
 
 	log.Println("Book service MCP server starting on :8080")
 	if err := srv.Run(":8080"); err != nil {
