@@ -389,6 +389,11 @@ and `(*ScopeChallenge).AuthError` just stop each caller rebuilding it.
   session wire has been strict the same way since 2026-07-28 is negotiated.
   `conformance/NOTES.md` § Upstream watch explains why the upstream-issue-323 dispute no longer
   applies.
+- **`Mcp-Param-*` headers are checked before dispatch, on both wires** (#1111, #1734). For
+  `tools/call` the schema comes from the tool registry. An extension method with `params.name` and
+  `params.arguments` joins the same check through `Server.SetParamSchemaResolver`; the events
+  extension registers one for its four named methods. Use that resolver, not a check inside the
+  handler, so every method answers a mismatch the same way.
 - **Capability checks read the per-request envelope too.** The 2026-07-28 stateless wire has no
   `initialize`, so client capabilities arrive only in each request's `_meta`
   (`core.RequestMetaFromContext`). A helper that reads session caps alone answers false for every
