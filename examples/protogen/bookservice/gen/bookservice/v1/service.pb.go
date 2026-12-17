@@ -811,10 +811,10 @@ const file_bookservice_v1_service_proto_rawDesc = "" +
 	"\x05genre\x18\x04 \x01(\tR\x05genre\x12\x12\n" +
 	"\x04year\x18\x05 \x01(\x05R\x04year\x12\x1a\n" +
 	"\bsynopsis\x18\x06 \x01(\tR\bsynopsis\x12\x16\n" +
-	"\x06rating\x18\a \x01(\x02R\x06rating2\xcb\b\n" +
-	"\vBookService\x12\xa3\x01\n" +
-	"\vSearchBooks\x12\".bookservice.v1.SearchBooksRequest\x1a#.bookservice.v1.SearchBooksResponse\"K\xca\xf3\x18G\n" +
-	"\x06search\x12\x17Search the book catalog \x01*\"Found {total} books matching query\x12\x88\x01\n" +
+	"\x06rating\x18\a \x01(\x02R\x06rating2\xce\b\n" +
+	"\vBookService\x12\xa6\x01\n" +
+	"\vSearchBooks\x12\".bookservice.v1.SearchBooksRequest\x1a#.bookservice.v1.SearchBooksResponse\"N\xca\xf3\x18G\n" +
+	"\x06search\x12\x17Search the book catalog \x01*\"Found {total} books matching query\x90\x02\x01\x12\x88\x01\n" +
 	"\aGetBook\x12\x1e.bookservice.v1.GetBookRequest\x1a\x1f.bookservice.v1.GetBookResponse\"<\xd2\xf3\x188\n" +
 	"\x10book://{book_id}\x12\x04Book\"\x15A book in the catalog*\abook_id\x12\xa1\x01\n" +
 	"\x0eGetAuthorBooks\x12%.bookservice.v1.GetAuthorBooksRequest\x1a&.bookservice.v1.GetAuthorBooksResponse\"@\xd2\xf3\x18<\n" +

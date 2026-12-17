@@ -42,6 +42,7 @@ func RegisterBookServiceMCP(srv runtime.Server, impl BookServiceMCPServer, opts 
 			Input:        (*SearchBooksRequest)(nil).ProtoReflect().Descriptor(),
 			Description:  "Search the book catalog",
 			InputSchema:  json.RawMessage(`{"properties":{"genre":{"type":"string"},"max_results":{"type":"integer"},"query":{"type":"string"}},"type":"object"}`),
+			Annotations:  &runtime.ToolAnnotations{ReadOnlyHint: runtime.Bool(true), IdempotentHint: runtime.Bool(true)},
 			OutputSchema: json.RawMessage(`{"properties":{"results":{"items":{"properties":{"author":{"type":"string"},"genre":{"type":"string"},"id":{"type":"string"},"rating":{"type":"number"},"synopsis":{"type":"string"},"title":{"type":"string"},"year":{"type":"integer"}},"type":"object"},"type":"array"},"total":{"type":"integer"}},"type":"object"}`),
 			Handler: func(ctx context.Context, args json.RawMessage) (runtime.ToolResult, error) {
 				var in SearchBooksRequest
