@@ -1,12 +1,16 @@
 package groups
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/panyam/mcpkit/client"
@@ -288,4 +292,47 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// The draft forbids groups/* to a server that didn't advertise the extension.
+// The handler counts any that arrive anyway.
+func TestClientSendsNothingToUnadvertisedServer(t *testing.T) {
+	for _, w := range wires {
+		t.Run(w.name, func(t *testing.T) {
+			srv := server.NewServer(core.ServerInfo{Name: "plain", Version: "0"})
+			srv.RegisterTool(core.ToolDef{Name: "t1", InputSchema: map[string]any{"type": "object"}},
+				func(core.ToolContext, core.ToolRequest) (core.ToolResponse, error) { return core.TextResult("ok"), nil })
+			h := srv.Handler(server.WithStreamableHTTP(true), server.WithStatelessMode(w.server))
+			var sent atomic.Int32
+			ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				if bytes.Contains(body, []byte(`"groups/`)) {
+					sent.Add(1)
+				}
+				r.Body = io.NopCloser(bytes.NewReader(body))
+				h.ServeHTTP(rw, r)
+			}))
+			t.Cleanup(ts.Close)
+			c := client.NewClient(ts.URL+"/mcp", core.ClientInfo{Name: "groups-test", Version: "0"},
+				client.WithClientMode(w.client), ClientOption())
+			if err := c.Connect(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { c.Close() })
+
+			gc := NewClient(c)
+			if gc.Supported() {
+				t.Fatal("Supported() = true for a server without the extension")
+			}
+			if _, err := gc.List(context.Background()); !errors.Is(err, ErrNotAdvertised) {
+				t.Errorf("List err = %v, want ErrNotAdvertised", err)
+			}
+			if _, err := gc.Get(context.Background(), "a"); !errors.Is(err, ErrNotAdvertised) {
+				t.Errorf("Get err = %v, want ErrNotAdvertised", err)
+			}
+			if n := sent.Load(); n != 0 {
+				t.Errorf("%d groups/* requests reached the server", n)
+			}
+		})
+	}
 }

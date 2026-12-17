@@ -2,6 +2,7 @@ package groups
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/panyam/mcpkit/client"
@@ -27,9 +28,23 @@ func NewClient(c *client.Client) *Client {
 	return &Client{mcp: c}
 }
 
+// ErrNotAdvertised is returned by List and Get, without a request, when the
+// connected server didn't advertise the extension. The draft forbids a client
+// from sending groups/* to such a server. Fall back to tools/list there.
+var ErrNotAdvertised = errors.New("groups: server did not advertise " + ExtensionID)
+
+// Supported reports whether the connected server advertised the extension in
+// its initialize or server/discover response. It sends no request.
+func (c *Client) Supported() bool {
+	return c.mcp.ServerSupportsExtension(ExtensionID)
+}
+
 // List returns every top-level group, following nextCursor to the end.
 // Nested groups are not here; read them from their parents with Get.
 func (c *Client) List(ctx context.Context) ([]Group, error) {
+	if !c.Supported() {
+		return nil, ErrNotAdvertised
+	}
 	var out []Group
 	cursor := ""
 	for page := 0; page < 1000; page++ {
@@ -53,6 +68,9 @@ func (c *Client) List(ctx context.Context) ([]Group, error) {
 // Get fetches one group's contents. An unknown name comes back as a
 // *client.RPCError with code ErrCodeGroupNotFound.
 func (c *Client) Get(ctx context.Context, name string) (GetGroupResult, error) {
+	if !c.Supported() {
+		return GetGroupResult{}, ErrNotAdvertised
+	}
 	res, err := c.mcp.Call(ctx, MethodGet, GetGroupRequest{Name: name})
 	if err != nil {
 		return GetGroupResult{}, fmt.Errorf("%s %s: %w", MethodGet, name, err)
