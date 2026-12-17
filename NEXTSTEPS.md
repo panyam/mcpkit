@@ -11,6 +11,7 @@ Maintained by /checkpoint: one thread per branch, pruned when the branch merges.
 - Mission #1683 (ai_inside_ui): 5/5 tickets closed, issue open. It closes after a by-hand Lanternfall run from Claude Code through `rooms-channel`. `make exercise-aipage` last passed 2026-11-09 @ b67480db.
 - Mission #1580 (host_completion): 7/8. Only #1576 (A2A client) is left, and it's `waiting`.
 - Events conformance PRs 521 and 541 (upstream) are open and out of draft.
+- protogen moved to protokit (panyam/protokit#37): #1800 merged `ext/protomcp` and moved the bookservice example onto `protoc-gen-mcp`. #1790 to #1794 now live in protokit as #43 to #47. Phase 4 deprecates `experimental/ext/protogen`.
 - `origin/deps/sweep-2026-11` holds one minor-sweep commit on top of v0.8.15, with no PR. Open a PR for it, or redo the sweep on main.
 - This run: merged #1789 (skills walk once per coalesce window, #1788) and #1798 (conformance 0.2.0: stateless `initialize` 404, testserver diagnostic tools, SEP-2164 `data.uri`, `inputResponses` check, #1797). Closed Dependabot #1784 as superseded. #1799 filed (P3, waiting): stateless tool logs.
 
