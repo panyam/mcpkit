@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/panyam/mcpkit/core"
@@ -21,17 +22,12 @@ import (
 // presence, and exposes each skill's files as MCP resources under the
 // skill:// URI convention.
 //
-// A Provider is built once via NewProvider and is immutable thereafter.
-// The walk that populates the resource map happens at construction time
-// and surfaces any structural violation (name mismatch, nested skill,
-// invalid skill name) as a typed error before any resource is registered
-// with a server. The hot-reload path (ext/skills issue 564) is a separate
-// affordance built on top of this one.
+// NewProvider walks the FS once and surfaces any structural violation
+// (name mismatch, invalid skill name) as a typed error before any resource
+// is registered with a server.
 type Provider struct {
-	cfg       providerConfig
-	skills    []*skillEntry
-	resources []*resourceEntry
-	byURI     map[string]*resourceEntry
+	cfg providerConfig
+	cat atomic.Pointer[catalog]
 
 	versionMu sync.RWMutex
 	version   uint64
@@ -46,6 +42,15 @@ type Provider struct {
 	draining      bool
 
 	watcher *fsWatcher
+}
+
+// catalog is one walk's result: the skills found and the resources they
+// serve. A Provider reads it through an atomic pointer and never mutates a
+// published catalog, so a reader sees one walk's view from start to end.
+type catalog struct {
+	skills    []*skillEntry
+	resources []*resourceEntry // sorted by URI
+	byURI     map[string]*resourceEntry
 }
 
 type skillEntry struct {
@@ -91,10 +96,12 @@ func NewProvider(opts ...ProviderOption) (*Provider, error) {
 		cfg.root = "."
 	}
 
-	p := &Provider{cfg: cfg, byURI: map[string]*resourceEntry{}}
-	if err := p.walk(); err != nil {
+	p := &Provider{cfg: cfg}
+	cat, err := buildCatalog(&p.cfg)
+	if err != nil {
 		return nil, err
 	}
+	p.cat.Store(cat)
 	if cfg.fsWatcherEnabled {
 		if cfg.hostRoot == "" {
 			return nil, ErrFSWatcherMissingHostRoot
@@ -108,17 +115,22 @@ func NewProvider(opts ...ProviderOption) (*Provider, error) {
 	return p, nil
 }
 
-// walk runs the three-phase discovery: find all SKILL.md locations,
-// reject nested skills via sorted-prefix comparison, then per skill
-// parse the manifest and register every file in its subtree as a
-// resource.
-func (p *Provider) walk() error {
+// catalog returns the catalog from the most recent successful walk.
+func (p *Provider) catalog() *catalog {
+	return p.cat.Load()
+}
+
+// buildCatalog walks cfg.fsys: it finds every SKILL.md, then per skill
+// parses the manifest and registers every file in its subtree as a
+// resource. Resources come back sorted by URI.
+func buildCatalog(cfg *providerConfig) (*catalog, error) {
+	c := &catalog{byURI: map[string]*resourceEntry{}}
 	var skillDirs []string
-	walkErr := fs.WalkDir(p.cfg.fsys, p.cfg.root, func(walkPath string, d fs.DirEntry, err error) error {
+	walkErr := fs.WalkDir(cfg.fsys, cfg.root, func(walkPath string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if skip, err := p.cfg.skipHidden(walkPath, p.cfg.root, d); skip {
+		if skip, err := cfg.skipHidden(walkPath, cfg.root, d); skip {
 			return err
 		}
 		if d.IsDir() {
@@ -135,7 +147,7 @@ func (p *Provider) walk() error {
 		return nil
 	})
 	if walkErr != nil {
-		return fmt.Errorf("skills: walk: %w", walkErr)
+		return nil, fmt.Errorf("skills: walk: %w", walkErr)
 	}
 
 	sort.Strings(skillDirs)
@@ -150,11 +162,14 @@ func (p *Provider) walk() error {
 	}
 
 	for _, dir := range skillDirs {
-		if err := p.registerSkill(dir, owned); err != nil {
-			return err
+		if err := c.registerSkill(cfg, dir, owned); err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	sort.Slice(c.resources, func(i, j int) bool {
+		return c.resources[i].URI < c.resources[j].URI
+	})
+	return c, nil
 }
 
 // registerSkill catalogs one skill and registers a resource for each file it
@@ -170,9 +185,9 @@ func (p *Provider) walk() error {
 // manifest complete over the whole subtree — see Indexer.buildResources. A
 // file therefore appears in two manifests and at one URI, which is exactly
 // what the SEP's completeness rule describes.
-func (p *Provider) registerSkill(dirPath string, owned map[string]bool) error {
+func (c *catalog) registerSkill(cfg *providerConfig, dirPath string, owned map[string]bool) error {
 	skillFilePath := path.Join(dirPath, ManifestFilename)
-	src, err := fs.ReadFile(p.cfg.fsys, skillFilePath)
+	src, err := fs.ReadFile(cfg.fsys, skillFilePath)
 	if err != nil {
 		return fmt.Errorf("skills: read %s: %w", skillFilePath, err)
 	}
@@ -189,8 +204,8 @@ func (p *Provider) registerSkill(dirPath string, owned map[string]bool) error {
 		return fmt.Errorf("skills: %s: %w", skillFilePath, err)
 	}
 
-	uriSegs := make([]string, 0, len(p.cfg.uriPrefix)+strings.Count(dirPath, "/")+1)
-	uriSegs = append(uriSegs, p.cfg.uriPrefix...)
+	uriSegs := make([]string, 0, len(cfg.uriPrefix)+strings.Count(dirPath, "/")+1)
+	uriSegs = append(uriSegs, cfg.uriPrefix...)
 	uriSegs = append(uriSegs, strings.Split(dirPath, "/")...)
 
 	skill := &skillEntry{
@@ -199,17 +214,17 @@ func (p *Provider) registerSkill(dirPath string, owned map[string]bool) error {
 		fm:      fm,
 		body:    body,
 	}
-	p.skills = append(p.skills, skill)
+	c.skills = append(c.skills, skill)
 
-	if p.cfg.archiveMode != ArchiveFormatUnknown {
-		return p.registerArchive(skill)
+	if cfg.archiveMode != ArchiveFormatUnknown {
+		return c.registerArchive(skill, cfg.archiveMode)
 	}
 
-	return fs.WalkDir(p.cfg.fsys, dirPath, func(walkPath string, d fs.DirEntry, walkErr error) error {
+	return fs.WalkDir(cfg.fsys, dirPath, func(walkPath string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if skip, err := p.cfg.skipHidden(walkPath, dirPath, d); skip {
+		if skip, err := cfg.skipHidden(walkPath, dirPath, d); skip {
 			return err
 		}
 		if d.IsDir() {
@@ -230,34 +245,33 @@ func (p *Provider) registerSkill(dirPath string, owned map[string]bool) error {
 			return nil
 		}
 		fileSegs := strings.Split(rel, "/")
-		return p.registerResource(skill, fileSegs, walkPath)
+		return c.registerResource(skill, fileSegs, walkPath)
 	})
 }
 
-func (p *Provider) registerArchive(skill *skillEntry) error {
-	suffix := p.cfg.archiveMode.Suffix()
-	uri := Scheme + "://" + joinSegments(skill.uriSegs) + suffix
-	if _, exists := p.byURI[uri]; exists {
+func (c *catalog) registerArchive(skill *skillEntry, mode ArchiveFormat) error {
+	uri := Scheme + "://" + joinSegments(skill.uriSegs) + mode.Suffix()
+	if _, exists := c.byURI[uri]; exists {
 		return fmt.Errorf("skills: duplicate archive URI %q", uri)
 	}
 	entry := &resourceEntry{
 		URI:       uri,
 		skill:     skill,
 		fsPath:    skill.dirPath,
-		mimeType:  p.cfg.archiveMode.MimeType(),
+		mimeType:  mode.MimeType(),
 		isArchive: true,
 	}
-	p.resources = append(p.resources, entry)
-	p.byURI[uri] = entry
+	c.resources = append(c.resources, entry)
+	c.byURI[uri] = entry
 	return nil
 }
 
-func (p *Provider) registerResource(skill *skillEntry, fileSegs []string, fsPath string) error {
+func (c *catalog) registerResource(skill *skillEntry, fileSegs []string, fsPath string) error {
 	all := make([]string, 0, len(skill.uriSegs)+len(fileSegs))
 	all = append(all, skill.uriSegs...)
 	all = append(all, fileSegs...)
 	uri := Scheme + "://" + strings.Join(all, "/")
-	if _, exists := p.byURI[uri]; exists {
+	if _, exists := c.byURI[uri]; exists {
 		return fmt.Errorf("skills: duplicate resource URI %q", uri)
 	}
 	entry := &resourceEntry{
@@ -267,8 +281,8 @@ func (p *Provider) registerResource(skill *skillEntry, fileSegs []string, fsPath
 		mimeType:   detectMimeType(fileSegs),
 		isManifest: len(fileSegs) == 1 && fileSegs[0] == ManifestFilename,
 	}
-	p.resources = append(p.resources, entry)
-	p.byURI[uri] = entry
+	c.resources = append(c.resources, entry)
+	c.byURI[uri] = entry
 	return nil
 }
 
@@ -276,11 +290,9 @@ func (p *Provider) registerResource(skill *skillEntry, fileSegs []string, fsPath
 // URI-sorted order, suitable for inspection or for callers that need a
 // list view without going through a server registration.
 func (p *Provider) Resources() []core.ResourceDef {
-	sort.SliceStable(p.resources, func(i, j int) bool {
-		return p.resources[i].URI < p.resources[j].URI
-	})
-	out := make([]core.ResourceDef, 0, len(p.resources))
-	for _, r := range p.resources {
+	cat := p.catalog()
+	out := make([]core.ResourceDef, 0, len(cat.resources))
+	for _, r := range cat.resources {
 		out = append(out, p.defFor(r))
 	}
 	return out
@@ -316,10 +328,7 @@ func (p *Provider) RegisterWith(srv *server.Server) {
 	p.srv = srv
 	p.versionMu.Unlock()
 
-	sort.SliceStable(p.resources, func(i, j int) bool {
-		return p.resources[i].URI < p.resources[j].URI
-	})
-	for _, r := range p.resources {
+	for _, r := range p.catalog().resources {
 		srv.RegisterResource(p.defFor(r), p.makeHandler(r))
 	}
 	srv.RegisterExtension(SkillsExtension{DirectoryRead: !p.cfg.suppressDirectoryRead})
