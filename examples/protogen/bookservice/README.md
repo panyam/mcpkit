@@ -1,17 +1,17 @@
-# BookService, protoc-gen-go-mcp Example
+# BookService, protoc-gen-mcp Example
 
-> ⚠ **Experimental** - build-time codegen (`experimental/ext/protogen`), not a wire protocol.
-
-End-to-end example demonstrating all three MCP primitives generated from proto annotations.
+An MCP server generated from an annotated proto service. protokit's `protoc-gen-mcp` writes the
+code, and `ext/protomcp` registers it with an mcpkit server. The service uses all three MCP
+primitives, plus completion, sampling and elicitation.
 
 ## MCPKit Features Used
 
 | Category | Feature |
 |----------|---------|
-| Core | `core.ToolContext`, `core.ResourceContext`, `core.PromptContext`, `core.CompletionRef` |
-| Experimental | `experimental/ext/protogen` - `protoc-gen-go-mcp` code generator |
+| Extension | `ext/protomcp`, the mcpkit adapter for protokit's `protoc-gen-mcp` |
+| Generator | [`protoc-gen-mcp`](https://github.com/panyam/protokit/tree/main/mcp) and its `runtime` package |
 | MCP primitives | Tools, Resources (templates), Prompts, Completions, Sampling, Elicitation |
-| Proto annotations | `mcp_tool`, `mcp_resource`, `mcp_prompt`, `mcp_service`, `mcp_sample`, `mcp_elicit` |
+| Proto annotations | `mcp_tool`, `mcp_resource`, `mcp_prompt`, `mcp_service`, `mcp_sampling`, `mcp_elicit` from `buf.build/protokit/mcp` |
 
 ## What it shows
 
@@ -33,8 +33,17 @@ It opens on the stateless wire, and a button switches to the older session wire.
 ## Quick start
 
 ```bash
-just generate   # Generate Go code from protos
+just generate   # Generate Go code from protos (buf runs protoc-gen-mcp with go run)
 just run        # Start MCP server on :8080
+```
+
+`main.go` registers the generated code through the adapter:
+
+```go
+adapter := protomcp.New(srv)
+if err := booksv1.RegisterBookServiceMCP(adapter, impl); err != nil {
+	log.Fatal(err)
+}
 ```
 
 ## Testing
@@ -115,4 +124,5 @@ Or in `.claude/settings.json`:
 ## Next steps
 
 - [Getting started](../../getting-started/)
-- [protogen design](../../../experimental/ext/protogen/docs/DESIGN.md)
+- [protoc-gen-mcp](https://github.com/panyam/protokit/blob/main/mcp/README.md)
+- [ext/protomcp](../../../ext/protomcp/README.md)

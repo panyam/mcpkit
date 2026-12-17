@@ -15,7 +15,7 @@ export RUNNER := make
 export SUB_MODS_TO_TAG SUB_MODS_ALL REPORT_DIR
 
 SUB_MODS_TO_TAG := \
-	ext/auth ext/otel ext/ui ext/tasks ext/skills \
+	ext/auth ext/otel ext/ui ext/tasks ext/skills ext/protomcp \
 	stores/redis \
 	experimental/ext/agents experimental/ext/agents/clients/go \
 	experimental/ext/groups \
@@ -250,7 +250,7 @@ test-mcpskills-walkthrough: ## Run the mcpskills CLI walkthrough non-interactive
 build-bridge: ## Compile mcp-app-bridge.ts → .js (delegates to ext/ui)
 	@bash ext/ui/scripts/build-bridge.sh
 
-test-protogen: ## Run protogen sub-module tests + e2e example
+test-protogen: ## Run protogen sub-module tests
 	@bash scripts/test-protogen.sh
 
 test-e2e: ## Run all E2E tests (auth, apps — no Docker)

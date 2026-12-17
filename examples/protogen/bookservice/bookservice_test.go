@@ -9,18 +9,15 @@ import (
 	"github.com/panyam/mcpkit/server"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	booksv1 "github.com/panyam/mcpkit/examples/protogen/bookservice/gen/bookservice/v1"
 )
 
 // newTestServer creates a BookService MCP server for testing.
 func newTestServer() *server.Server {
 	impl := &bookService{}
 	srv := server.NewServer(core.ServerInfo{Name: "bookservice-test", Version: "0.1.0"})
-	booksv1.RegisterBookServiceMCP(srv, impl)
-	booksv1.RegisterBookServiceMCPResources(srv, impl)
-	booksv1.RegisterBookServiceMCPPrompts(srv, impl)
-	booksv1.RegisterBookServiceMCPCompletions(srv, impl)
+	if err := register(srv, impl); err != nil {
+		panic(err)
+	}
 	return srv
 }
 

@@ -1,15 +1,12 @@
 # ext/protogen Makefile
 
-.PHONY: build test test-e2e lint generate push install help
+.PHONY: build test lint generate push install help
 
 build: ## Build the protoc plugin
 	@bash scripts/build.sh
 
 test: ## Run unit tests
 	@bash scripts/test.sh
-
-test-e2e: ## Install plugin, regenerate examples, compile, and run e2e tests
-	@bash scripts/test-e2e.sh
 
 install: ## Install the protoc plugin to $GOPATH/bin
 	@bash scripts/install.sh
