@@ -4,7 +4,7 @@ go 1.26.11
 
 require (
 	github.com/panyam/mcpkit v0.8.31
-	github.com/panyam/protokit v0.5.1
+	github.com/panyam/protokit v0.5.4
 	github.com/stretchr/testify v1.12.1
 	google.golang.org/grpc v1.84.0
 	google.golang.org/protobuf v1.36.12

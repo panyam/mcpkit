@@ -122,6 +122,9 @@ func TestListTools(t *testing.T) {
 	// structured_output: true declares the response message as outputSchema.
 	assert.NotNil(t, byName["books_search"].OutputSchema)
 	assert.Nil(t, byName["books_review"].OutputSchema)
+	// idempotency_level = NO_SIDE_EFFECTS on SearchBooks becomes the spec's hints.
+	assert.Equal(t, map[string]any{"readOnlyHint": true, "idempotentHint": true}, byName["books_search"].Annotations)
+	assert.Empty(t, byName["books_review"].Annotations)
 }
 
 // TestListResources verifies all registered resources appear in resources/list

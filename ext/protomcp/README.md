@@ -43,6 +43,17 @@ func (s *bookService) ReviewBook(ctx context.Context, req *booksv1.ReviewBookReq
 }
 ```
 
+## Hints and _meta
+
+| protokit runtime | mcpkit |
+|---|---|
+| `Tool.Annotations` | `ToolDef.Annotations`, under the spec's keys (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). The adapter leaves out unset hints. |
+| `Tool.Meta` | `ToolDef.Meta.Extra`, written next to `ui` in `_meta` |
+
+Say a tool registers with `runtime.StrictSchemas(runtime.Anthropic)`. Its `_meta` then has
+`"io.protokit/schemaProfile": "anthropic-strict"`. mcpkit's client reads it back from
+`ToolDef.Meta.Extra`.
+
 ## Registration
 
 The adapter's `Add` methods never fail. mcpkit replaces an earlier registration with the same

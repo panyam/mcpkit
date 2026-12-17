@@ -16,10 +16,10 @@ github.com/panyam/gocurrent v0.1.5 h1:vTS/D8XWq3+tK8fo6ljufbXeiF+9bSMWS8VuIDUqT8
 github.com/panyam/gocurrent v0.1.5/go.mod h1:456+JKFMjKaVYkAk6zeqPE+5NYjnvgg9CwMLDcaXKS4=
 github.com/panyam/goutils v0.1.17 h1:zHyDnNJKnDNu8ph2GJkrmEwdGY7xTRSyGPJe2xD6fHA=
 github.com/panyam/goutils v0.1.17/go.mod h1:MyqYmsQontfyecNECIJzUIuI2Lpv7b/tkUvomL9XUWE=
-github.com/panyam/protokit v0.5.1 h1:gJ6lAZUemhDZqof6OnYTMSdZz5iHA1qcqqtVCQus5Jk=
-github.com/panyam/protokit v0.5.1/go.mod h1:Xocw0Djs7NZpLUGzuCJagUQomSoEET5pDEi2VenKYfI=
-github.com/panyam/protokit/mcp v0.5.1 h1:QKMiunaDdaJi3EcdQqvwlOme2Y6z1r1VjJxIQHaw0bA=
-github.com/panyam/protokit/mcp v0.5.1/go.mod h1:fiSa+e9ylm4IJQKrnudwrwhOCNdTW7uC7fBP3NZM5aU=
+github.com/panyam/protokit v0.5.4 h1:Unbwqjs4clPnoAylMGFKMosEIHyU1OXep8tc3ztzWmM=
+github.com/panyam/protokit v0.5.4/go.mod h1:Xocw0Djs7NZpLUGzuCJagUQomSoEET5pDEi2VenKYfI=
+github.com/panyam/protokit/mcp v0.5.4 h1:LyPgbDo6JgIR1wGFh4qoYasiG+JDQi0ae9GwYwvpBaA=
+github.com/panyam/protokit/mcp v0.5.4/go.mod h1:/1bHARt8oAKLhKvcKAkGDj2Z3Cm9VDNCa4amf9TYGFI=
 github.com/panyam/servicekit v0.2.10 h1:cMtjl5e+UoooXeBy4nTEBmBHoVKVmmxxpnZ1rz0ihbY=
 github.com/panyam/servicekit v0.2.10/go.mod h1:YkN1guB8wmctSrKMB7eu68pSO8i/N+5Y4geW2zKO++c=
 github.com/pb33f/ordered-map/v2 v2.3.1 h1:5319HDO0aw4DA4gzi+zv4FXU9UlSs3xGZ40wcP1nBjY=

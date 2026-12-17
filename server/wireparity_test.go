@@ -254,6 +254,24 @@ func TestWireParity(t *testing.T) {
 		}
 	})
 
+	t.Run("protokit#53 extra _meta keys reach tools/list", func(t *testing.T) {
+		s := parityFixture(t)
+		s.RegisterTool(core.ToolDef{
+			Name:        "tagged",
+			InputSchema: map[string]any{"type": "object"},
+			Meta:        &core.ToolMeta{Extra: map[string]any{"io.protokit/schemaProfile": "openai-strict"}},
+		}, func(core.ToolContext, core.ToolRequest) (core.ToolResponse, error) { return core.TextResult("ok"), nil })
+		for _, w := range parityWires(t, s, map[string]any{}) {
+			res, rpcErr := w.call(t, "tools/list", nil)
+			if rpcErr != nil {
+				t.Fatalf("%s tools/list: %v", w.name, rpcErr)
+			}
+			if !strings.Contains(string(res["tools"]), `"_meta":{"io.protokit/schemaProfile":"openai-strict"}`) {
+				t.Errorf("%s wire: tagged tool's _meta missing from %s", w.name, res["tools"])
+			}
+		}
+	})
+
 	t.Run("1515 x-mcp-file only for clients that declare fileInputs", func(t *testing.T) {
 		for _, tc := range []struct {
 			caps map[string]any

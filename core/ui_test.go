@@ -664,3 +664,46 @@ func TestUIMetadataDisplayModesOmitEmpty(t *testing.T) {
 }
 
 func boolPtr(b bool) *bool { return &b }
+
+// TestToolMetaExtra checks extra _meta keys: they marshal next to ui, ui's own keys win a
+// clash, and unmarshal keeps keys it doesn't know so a client sees them.
+func TestToolMetaExtra(t *testing.T) {
+	m := ToolMeta{Extra: map[string]any{"io.protokit/schemaProfile": "anthropic-strict"}}
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != `{"io.protokit/schemaProfile":"anthropic-strict"}` {
+		t.Errorf("extra only: got %s", b)
+	}
+
+	m = ToolMeta{
+		UI:    &UIMetadata{ResourceUri: "ui://x/y"},
+		Extra: map[string]any{"ui": "clobber", "ui/resourceUri": "clobber", "k": 1},
+	}
+	b, err = json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(b, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got["ui/resourceUri"] != "ui://x/y" || got["k"] != float64(1) {
+		t.Errorf("ui with extra: got %s", b)
+	}
+	if ui, ok := got["ui"].(map[string]any); !ok || ui["resourceUri"] != "ui://x/y" {
+		t.Errorf("ui with extra: ui overwritten in %s", b)
+	}
+
+	var back ToolMeta
+	if err := json.Unmarshal([]byte(`{"ui":{"resourceUri":"ui://a"},"io.protokit/schemaProfile":"gemini"}`), &back); err != nil {
+		t.Fatal(err)
+	}
+	if back.UI == nil || back.UI.ResourceUri != "ui://a" || back.Extra["io.protokit/schemaProfile"] != "gemini" {
+		t.Errorf("unmarshal: got %+v, extra %v", back.UI, back.Extra)
+	}
+	if _, ok := back.Extra["ui"]; ok {
+		t.Errorf("unmarshal: ui leaked into Extra")
+	}
+}

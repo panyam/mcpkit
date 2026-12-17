@@ -12,6 +12,8 @@ service BookService {
 
   // SearchBooks finds books matching a query.
   rpc SearchBooks(SearchBooksRequest) returns (SearchBooksResponse) {
+    // Searching changes nothing, so clients see readOnlyHint and idempotentHint.
+    option idempotency_level = NO_SIDE_EFFECTS;
     option (mcp.v1.mcp_tool) = {
       name: "search"
       description: "Search the book catalog"
