@@ -200,6 +200,9 @@ func (r *Registry) AddSource(src EventSource) error {
 	if err != nil {
 		return fmt.Errorf("events: AddSource %q: inputSchema: %w", name, err)
 	}
+	if err := core.ValidateMcpHeaderSchema(src.Def().InputSchema); err != nil {
+		return fmt.Errorf("events: AddSource %q: inputSchema x-mcp-header: %w", name, err)
+	}
 	r.mu.Lock()
 	if _, exists := r.sources[name]; exists {
 		r.mu.Unlock()
@@ -428,6 +431,9 @@ func (r *Registry) ChangeSchema(name string, change SchemaChange) error {
 		c, err := core.CompileSchema(change.InputSchema)
 		if err != nil {
 			return fmt.Errorf("events: ChangeSchema %q: inputSchema: %w", name, err)
+		}
+		if err := core.ValidateMcpHeaderSchema(change.InputSchema); err != nil {
+			return fmt.Errorf("events: ChangeSchema %q: inputSchema x-mcp-header: %w", name, err)
 		}
 		compiled = c
 	}

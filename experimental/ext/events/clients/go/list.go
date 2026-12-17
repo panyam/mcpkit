@@ -51,7 +51,7 @@ func List(ctx context.Context, c *client.Client) ([]events.EventDef, error) {
 		}
 		all = append(all, lr.Events...)
 		if lr.NextCursor == "" {
-			return all, nil
+			return keepValidAnnotations(c, all), nil
 		}
 		cursor = lr.NextCursor
 	}

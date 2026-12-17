@@ -8,16 +8,19 @@ package events
 //
 //  1. Validates the subscription (event name exists, principal authorized,
 //     source supports push).
-//  2. Sends notifications/events/active with the resolved cursor (SEP-3415
-//     §"Request: events/stream").
+//  2. Sends notifications/events/active with the resolved cursor and the
+//     granted heartbeatMs: the client's suggestion clamped to the configured
+//     bounds, or the default (SEP-3415 §"Request: events/stream", § Lifecycle
+//     → Heartbeat interval).
 //  3. Subscribes to the source's live channel.
-//  4. Loops on (event arrival, heartbeat tick, ctx.Done):
+//  4. Loops on (event arrival, a granted interval of silence, ctx.Done):
 //     - Event arrival → notifications/events/event (L243-271). If the source
 //       signals Truncated=true, prepends a fresh notifications/events/active
 //       per spec L285, unless the source has no position to give (cursorless,
 //       or nothing yielded yet), where truncated SHOULD be false.
-//     - Heartbeat tick → notifications/events/heartbeat with the source's
-//       current cursor (L294). Cursor is JSON null for cursorless sources.
+//     - A granted interval with no other frame → notifications/events/heartbeat
+//       with the source's current cursor. Every frame restarts that clock.
+//       Cursor is JSON null for cursorless sources.
 //     - Ctx done (HTTP abort or notifications/cancelled on stdio) → return
 //       the empty StreamEventsResult per spec L293.
 
@@ -33,6 +36,43 @@ import (
 )
 
 const defaultStreamHeartbeatInterval = 30 * time.Second
+
+// Default bounds on a client's suggested heartbeatMs.
+const (
+	defaultStreamHeartbeatMin = time.Second
+	defaultStreamHeartbeatMax = 60 * time.Second
+)
+
+// heartbeatPolicy decides the heartbeat interval each events/stream grants.
+type heartbeatPolicy struct {
+	def, min, max time.Duration
+}
+
+func newHeartbeatPolicy(cfg Config) heartbeatPolicy {
+	p := heartbeatPolicy{def: cfg.StreamHeartbeatInterval, min: cfg.StreamHeartbeatMin, max: cfg.StreamHeartbeatMax}
+	if p.def <= 0 {
+		p.def = defaultStreamHeartbeatInterval
+	}
+	if p.min <= 0 {
+		p.min = defaultStreamHeartbeatMin
+	}
+	if p.max <= 0 {
+		p.max = defaultStreamHeartbeatMax
+	}
+	p.min = min(p.min, p.def)
+	p.max = max(p.max, p.def)
+	return p
+}
+
+// grant returns the interval for a stream whose client suggested
+// suggestedMs: the suggestion clamped to the bounds, or the default when
+// the client suggested nothing usable.
+func (p heartbeatPolicy) grant(suggestedMs *int64) time.Duration {
+	if suggestedMs == nil || *suggestedMs <= 0 {
+		return p.def
+	}
+	return min(max(time.Duration(*suggestedMs)*time.Millisecond, p.min), p.max)
+}
 
 // StreamEventsResult is the typed final frame of an events/stream call. Per
 // SEP-3415 it "carries only resultType and the subscription ID in _meta":
@@ -130,7 +170,10 @@ type activeNotifParams struct {
 	RequestID json.RawMessage `json:"requestId"`
 	Cursor    *string         `json:"cursor"`
 	Truncated bool            `json:"truncated,omitempty"`
-	Meta      map[string]any  `json:"_meta,omitempty"`
+	// HeartbeatMs is the granted heartbeat interval, sent on every active,
+	// the truncation active included. The grant is authoritative.
+	HeartbeatMs int64          `json:"heartbeatMs"`
+	Meta        map[string]any `json:"_meta,omitempty"`
 }
 
 // eventNotifParams is the wire shape of notifications/events/event per
@@ -175,10 +218,7 @@ type errPayload struct {
 	Data    any    `json:"data,omitempty"`
 }
 
-func registerStream(srv *server.Server, reg *Registry, unsafeAnon string, heartbeat time.Duration, idx SubscriptionIndexStore, quota *Quota) {
-	if heartbeat <= 0 {
-		heartbeat = defaultStreamHeartbeatInterval
-	}
+func registerStream(srv *server.Server, reg *Registry, unsafeAnon string, heartbeats heartbeatPolicy, idx SubscriptionIndexStore, quota *Quota) {
 	srv.HandleMethod("events/stream", func(ctx core.MethodContext, id json.RawMessage, params json.RawMessage) *core.Response {
 		// Spec L249-267: validate before opening the stream. Errors here
 		// produce an immediate JSON-RPC error response and no stream.
@@ -187,10 +227,14 @@ func registerStream(srv *server.Server, reg *Registry, unsafeAnon string, heartb
 			Arguments map[string]any `json:"arguments,omitempty"` // spec PR1 commit 082166f0: renamed from params to match tools/call
 			Cursor    *string        `json:"cursor"`
 			MaxAgeMs  int            `json:"maxAgeMs,omitempty"`
+			// HeartbeatMs is the client's suggested heartbeat interval.
+			HeartbeatMs *int64 `json:"heartbeatMs,omitempty"`
 		}
 		if err := json.Unmarshal(params, &req); err != nil {
 			return core.NewErrorResponse(id, core.ErrCodeInvalidParams, err.Error())
 		}
+		heartbeat := heartbeats.grant(req.HeartbeatMs)
+		grantMs := heartbeat.Milliseconds()
 		source, ok := reg.Source(req.Name)
 		if !ok {
 			return newNotFoundError(id, "event", "NotFound")
@@ -346,13 +390,25 @@ func registerStream(srv *server.Server, reg *Registry, unsafeAnon string, heartb
 		// starts, so any events queued on evCh between Subscribe and
 		// Notify still arrive AFTER the active frame on the wire.
 		ctx.Notify("notifications/events/active", activeNotifParams{
-			RequestID: id,
-			Cursor:    initialCursor,
-			Meta:      streamMeta(id),
+			RequestID:   id,
+			Cursor:      initialCursor,
+			HeartbeatMs: grantMs,
+			Meta:        streamMeta(id),
 		})
 
-		ticker := time.NewTicker(heartbeat)
-		defer ticker.Stop()
+		// A heartbeat is owed only after a granted interval with no other
+		// frame, so every frame resets the timer.
+		quiet := time.NewTimer(heartbeat)
+		defer quiet.Stop()
+		sent := func() {
+			if !quiet.Stop() {
+				select {
+				case <-quiet.C:
+				default:
+				}
+			}
+			quiet.Reset(heartbeat)
+		}
 
 		for {
 			select {
@@ -392,6 +448,7 @@ func registerStream(srv *server.Server, reg *Registry, unsafeAnon string, heartb
 						Error:     errPayload{Code: se.Error.Code, Message: se.Error.Message, Data: se.Error.Data},
 						Meta:      streamMeta(id),
 					})
+					sent()
 					continue
 				}
 
@@ -409,11 +466,13 @@ func registerStream(srv *server.Server, reg *Registry, unsafeAnon string, heartb
 					}
 					if latest != "" {
 						ctx.Notify("notifications/events/active", activeNotifParams{
-							RequestID: id,
-							Cursor:    &latest,
-							Truncated: true,
-							Meta:      streamMeta(id),
+							RequestID:   id,
+							Cursor:      &latest,
+							Truncated:   true,
+							HeartbeatMs: grantMs,
+							Meta:        streamMeta(id),
 						})
+						sent()
 					}
 					// Truncation usually rides a real delivery, and then the
 					// event frame below follows it. YieldGap sends the marker
@@ -434,8 +493,9 @@ func registerStream(srv *server.Server, reg *Registry, unsafeAnon string, heartb
 					Cursor:    se.Event.Cursor,
 					Meta:      mergeStreamMeta(se.Event.Meta, id),
 				})
+				sent()
 
-			case <-ticker.C:
+			case <-quiet.C:
 				var c *string
 				if !cursorless {
 					latest := source.Latest()
@@ -446,6 +506,7 @@ func registerStream(srv *server.Server, reg *Registry, unsafeAnon string, heartb
 					Cursor:    c,
 					Meta:      streamMeta(id),
 				})
+				quiet.Reset(heartbeat)
 			}
 		}
 	})

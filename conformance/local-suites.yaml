@@ -151,7 +151,7 @@ suites:
     tracking: "mcpkit 1357"
 
   - suite: testconf-events
-    sep: SEP-3415 Events (draft)
+    sep: SEP-3415 Events (Beta)
     stage: 8i
     status: INFO
     source:
@@ -160,11 +160,16 @@ suites:
       path_var: MCPCONFORMANCE_EVENTS_PATH
       default_path: ../conf-events
     note: >-
-      130 pass / 0 fail / 11 warn across five scenarios, measured 2026-11-08
-      against examples/events/kitchen-sink at 1664 with the fork at 76fef32
+      140 pass / 0 fail / 12 warn across five scenarios, measured 2026-12-17
+      against examples/events/kitchen-sink at 1802 with the fork at 85ac5c5
       (hand-recorded from the runner's own summaries, so re-run before
-      trusting it): events-discovery 14/14, events-poll 33/33, events-push
-      28/28, events-webhook 30/30, events-webhook-delivery 25/25. The
+      trusting it): events-discovery 14/14, events-poll 36/36, events-push
+      32/32, events-webhook 33/33, events-webhook-delivery 25/25. The
+      heartbeat-granted row and the two Mcp-Param rows came in with the
+      re-pin to the ext-events Beta page at 537c03d0. heartbeat-granted was
+      red, and the Mcp-Param rows untestable, until 1802 (1733, 1734). 1802
+      grants heartbeatMs and adds region.notice to the fixture.
+      retries-bounded reports untestable until 1796 adds the retry control. The
       webhook-id-per-message row came in with the re-pin to b08e4f9d and was
       red until 1664, which stopped sending the eventId as webhook-id. The three
       Mcp-Name rows (missing, mismatch, list exempt) came in with the re-pin
@@ -184,12 +189,13 @@ suites:
       are graded; without them rows describe conditions a harness cannot
       provoke and report untestable, which upstream's policy renders red. See
       examples/CONVENTIONS.md § Conformance fixtures.
-      Proposed upstream as a draft in modelcontextprotocol/conformance 521 and
-      tracked on the fork branch until it lands. Check IDs are sep-3415-*:
-      MCP Events is SEP-3415, a draft in modelcontextprotocol/modelcontextprotocol.
-      Every row quotes SEP-3415 at b08e4f9d with a per-row section url (1502, 1567, 1664).
-      INFO because the SEP is still a draft and its text can move. Every graded
-      row is green since 1570; subscribe-auth-required and
+      Proposed upstream in modelcontextprotocol/conformance 521 and tracked on
+      the fork branch until it merges. Check IDs are sep-3415-*: MCP Events is
+      SEP-3415, Final since 2026-11-19 and specified at Beta in
+      modelcontextprotocol/ext-events. Every row quotes the ext-events Beta
+      page at 537c03d0 with a per-row section url (1502, 1567, 1664, 1735).
+      INFO while the suite is a proposal upstream and its rows can still move
+      in review. Every graded row is green since 1802; subscribe-auth-required and
       subscribe-refresh-replaces-secret, which no harness can grade over the
       wire, are excluded upstream. Thirteen divergences found in total,
       all closed (1379, 1381, 1416, 1432, 1433, 1434, and endpoint verification
@@ -197,7 +203,7 @@ suites:
     tracking: "mcpkit 1374"
 
   - suite: testconf-events-client
-    sep: SEP-3415 Events, client scenarios (draft)
+    sep: SEP-3415 Events, client scenarios (Beta)
     stage: 8j
     status: INFO
     source:
@@ -208,12 +214,17 @@ suites:
     note: >-
       Four client scenarios graded against the Go events client SDK through
       experimental/ext/events/clients/go/cmd/conformance-client, measured
-      2026-10-20 at 1570 with the fork at 095a156, on both lifecycles:
+      2026-12-17 at 1802 with the fork at 7a0dfe4, on both lifecycles:
       events-client-poll 10/10 on 2026-07-28 (list_changed over
       subscriptions/listen since 1505, Mcp-Name set and Base64-encoded since
       1570) and 7/7 on 2025-11-25 (the listen opt-in and Mcp-Name rows do not
-      apply there), events-client-push 3/3 (dead-stream reconnect since 1503),
-      events-client-webhook 3/3, events-client-no-extension 1/1. The harness plays the events server and
+      apply there), events-client-push 3/3 and 2/2 (dead-stream reconnect
+      since 1503), events-client-webhook 3/3 and 2/2,
+      events-client-no-extension 1/1 on each. The rows quote the ext-events
+      Beta page at 537c03d0 (1736). The reconnect row still grades Final's
+      predecessor rule, 2x an unannounced interval, until the mock grants
+      heartbeatMs; the jitter, heartbeat-suggestion and Mcp-Param client
+      rows come in a follow-up suite PR. The harness plays the events server and
       grades what the client sends. The driver only calls what the SDK offers,
       so a red row is an SDK gap. Proposed upstream as a draft in
       modelcontextprotocol/conformance 541, stacked on 521. Re-measured
@@ -221,8 +232,8 @@ suites:
       2026-11-08 with the fork at c8625de after the re-pin to b08e4f9d (1664),
       both with the same results. The receiver's per-subscription eventId
       dedup that b08e4f9d adds is excluded, since what reaches the application
-      is not observable over the wire. INFO for the same reason as testconf-events: the SEP
-      is still a draft. `make conf-events-setup`
+      is not observable over the wire. INFO for the same reason as
+      testconf-events. `make conf-events-setup`
       creates this checkout as a worktree of the server one.
     tracking: "mcpkit 1500"
 
