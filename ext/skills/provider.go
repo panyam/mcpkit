@@ -3,6 +3,7 @@ package skills
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -28,6 +29,11 @@ import (
 type Provider struct {
 	cfg providerConfig
 	cat atomic.Pointer[catalog]
+
+	// rescanMu orders catalog swaps against each other and against
+	// RegisterWith, so the server's resources always match the catalog
+	// last published.
+	rescanMu sync.Mutex
 
 	versionMu sync.RWMutex
 	version   uint64
@@ -118,6 +124,40 @@ func NewProvider(opts ...ProviderOption) (*Provider, error) {
 // catalog returns the catalog from the most recent successful walk.
 func (p *Provider) catalog() *catalog {
 	return p.cat.Load()
+}
+
+// rescan walks the FS again. On success it publishes the new catalog and,
+// once RegisterWith has bound a server, swaps the server's skill resources
+// to match in one batch. SwapResources sends no notification, so the
+// caller's own list_changed broadcast is the only one. On error the
+// previous catalog stays in place.
+func (p *Provider) rescan() error {
+	p.rescanMu.Lock()
+	defer p.rescanMu.Unlock()
+	next, err := buildCatalog(&p.cfg)
+	if err != nil {
+		return err
+	}
+	prev := p.cat.Swap(next)
+
+	p.versionMu.RLock()
+	srv := p.srv
+	p.versionMu.RUnlock()
+	if srv == nil {
+		return nil
+	}
+	add := make([]server.Resource, 0, len(next.resources))
+	for _, r := range next.resources {
+		add = append(add, server.Resource{ResourceDef: p.defFor(r), Handler: p.makeHandler(r)})
+	}
+	var remove []string
+	for _, r := range prev.resources {
+		if _, kept := next.byURI[r.URI]; !kept {
+			remove = append(remove, r.URI)
+		}
+	}
+	srv.Registry().SwapResources(add, remove)
+	return nil
 }
 
 // buildCatalog walks cfg.fsys: it finds every SKILL.md, then per skill
@@ -324,13 +364,14 @@ func (p *Provider) Resources() []core.ResourceDef {
 // an empty array. Use WithIndexCacheTTL to tune the Indexer's cache
 // freshness.
 func (p *Provider) RegisterWith(srv *server.Server) {
+	p.rescanMu.Lock()
 	p.versionMu.Lock()
 	p.srv = srv
 	p.versionMu.Unlock()
-
 	for _, r := range p.catalog().resources {
 		srv.RegisterResource(p.defFor(r), p.makeHandler(r))
 	}
+	p.rescanMu.Unlock()
 	srv.RegisterExtension(SkillsExtension{DirectoryRead: !p.cfg.suppressDirectoryRead})
 	if !p.cfg.suppressDirectoryRead {
 		srv.HandleMethod(MethodResourcesDirectoryRead, p.handleDirectoryRead)
@@ -484,11 +525,19 @@ func (p *Provider) NotifyChangedEvents(events ...PathChange) error {
 }
 
 // Refresh signals "something in the underlying content changed but I
-// don't know what." Bumps the version counter, invalidates the Indexer
-// cache, and (subject to coalesce + throttle) broadcasts an empty-paths
+// don't know what." It walks the FS again, so a skill added or removed
+// since the last walk appears in or leaves resources/list and skills/list,
+// and a changed SKILL.md frontmatter shows in both. Then it bumps the
+// version counter, invalidates the Indexer cache, and (subject to coalesce
+// + throttle) broadcasts an empty-paths
 // notifications/resources/list_changed event. Subscribers seeing an
-// empty Paths map should re-read everything; the Version bump remains
-// the load-bearing identity.
+// empty Paths map should re-read everything; the Version bump identifies
+// the change.
+//
+// When the walk fails, for example on a SKILL.md whose name does not match
+// its directory, the previous catalog keeps serving. Refresh still bumps
+// the version and broadcasts, since other content may have changed, and
+// returns the walk's error (the same typed errors NewProvider returns).
 //
 // Use from adopter-driven hot-reload hooks (webhook handler, build
 // pipeline, manual sweep) when the caller doesn't have a precise
@@ -496,7 +545,8 @@ func (p *Provider) NotifyChangedEvents(events ...PathChange) error {
 // NotifyChanged / NotifyChangedEvents instead so subscribers get the
 // richer payload.
 func (p *Provider) Refresh() error {
-	return p.NotifyChangedEvents()
+	rerr := p.rescan()
+	return errors.Join(rerr, p.NotifyChangedEvents())
 }
 
 // Close stops any pending broadcast timer, stops the fsnotify Detector
