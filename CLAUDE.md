@@ -98,12 +98,15 @@ Build and CI:
 - Keycloak runs only on auth-path PRs, `main` and nightly (#1597). Locally `make testkcl-auto`.
 - `check-dep-consistency` wants `--prune-baseline`, never `--update-baseline`.
 - CodeQL rejects `make(T, len(a)+len(b))`. Size from one operand.
-- `govulncheck` green doesn't mean dependencies are current (`DEPENDENCY_POLICY.md`).
+- `govulncheck` green doesn't mean dependencies are current (`DEPENDENCY_POLICY.md`). Locally run
+  it under the root go.mod's toolchain (`NOTES.md` § Local govulncheck).
+- Dependabot PRs get no CI. Run `make ci` on one before merging it (`NOTES.md` § pnpm release age).
 
 Git, GitHub and releases:
 - Every branch here carries workflows, so creating one needs a token with `workflow` scope
   (`NOTES.md` § GitHub token scopes).
 - Stacked PRs get no CI, and `Closes #N` fires only on merge to `main`.
+- PR screenshots go on an orphan `pr-assets/<N>` branch, linked with `?raw=true`. Never merge one.
 - Keep closing words (close, fix, resolve) off a line end when the next line starts with `#N`.
 - One session, one worktree of each conformance fork checkout (`conformance/NOTES.md`).
 - Release tags carry no `replace` directives, and `main` keeps them (#1488, `RELEASING.md`).

@@ -131,3 +131,19 @@ runs the session-vs-stateless parity rows (`TestWireParity` in `server/` and
 only cross-wire check anywhere. Each upstream suite grades one wire on its own fixture: `testconf` on
 `cmd/testserver` sessions, `testconf-stateless` on the cart example. #1352, #1355 and the #1637 gaps
 all shipped with every suite green.
+
+## pnpm release age and Dependabot
+
+pnpm 12 refuses any package version under a day old (`minimumReleaseAge`), and the lockfile check
+fails `pnpm install`. Dependabot PRs get no CI here, because local-ci runs only from the pre-push
+hook. So #1782 merged a vite bump 16 hours after rolldown 1.5.1 came out, and every JS step on
+`main` and every PR failed until the version aged in. `dependabot.yml` now waits 2 days
+(`cooldown`) before it proposes an npm version. Run `make ci` on a Dependabot branch before merging
+it anyway. Don't add a third-party package to `minimumReleaseAgeExclude`; only our own packages are
+there.
+
+## Local govulncheck
+
+`govulncheck` grades the standard library of the Go that runs it. CI's setup-go reads the root
+`go.mod` `toolchain` line, and a local run uses the installed Go. Run it as
+`GOTOOLCHAIN=<toolchain from go.mod> make vulncheck` to see what CI sees (#1758).

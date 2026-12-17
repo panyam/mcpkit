@@ -853,3 +853,13 @@ only warns that coverage grew.
   is generic `net/http` middleware running before JSON-RPC dispatch, so a per-request scope callback
   cannot see the tool name unless the caller parses the body, and the maintainers may prefer to
   track `typescript-sdk` PR 1624's API shape rather than diverge from it.
+
+## The elicitation suite needs a streamable test server
+
+`make testconf-elicitation` starts no fixture. It grades whatever answers at `SERVER_URL`, which
+defaults to `:8080`. Point it at `cmd/testserver` started with `STREAMABLE=1`. Without that variable
+the test server serves SSE, and the TS client fails with `missing sessionId` before any scenario
+runs:
+
+    STREAMABLE=1 PORT=18096 go run ./cmd/testserver &
+    SERVER_URL=http://localhost:18096/mcp make testconf-elicitation
