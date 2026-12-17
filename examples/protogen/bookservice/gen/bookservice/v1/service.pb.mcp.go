@@ -4,12 +4,11 @@
 package booksv1
 
 import (
-	"context"
-	"encoding/json"
-	"fmt"
-	"time"
-
-	"github.com/panyam/protokit/mcp/runtime"
+	context "context"
+	json "encoding/json"
+	fmt "fmt"
+	runtime "github.com/panyam/protokit/mcp/runtime"
+	time "time"
 )
 
 // Ensure imports are used.
