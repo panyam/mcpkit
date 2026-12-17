@@ -359,6 +359,20 @@ func TestRegisterDuplicateReportsError(t *testing.T) {
 	assert.Equal(t, "Investigates delivery pipelines and approvals", out.Agents[0].Description)
 }
 
+// An empty name is dropped at registration, because agents/get could never
+// fetch it.
+func TestEmptyNameIsRejected(t *testing.T) {
+	srv := newCatalogServer()
+	reg, err := agents.Register(agents.Config{Server: srv, Agents: []agents.AgentDef{{Name: ""}, {Name: "alpha"}}})
+	require.Error(t, err, "an empty name must be reported")
+	require.NotNil(t, reg)
+	require.Error(t, reg.AddAgent(agents.AgentDef{}), "AddAgent must reject an empty name")
+
+	out := listAll(t, testCall(t, testutil.NewTestClient(t, srv, declareAgents).Client))
+	require.Len(t, out.Agents, 1)
+	assert.Equal(t, "alpha", out.Agents[0].Name)
+}
+
 func TestListOrderIsStable(t *testing.T) {
 	tc, reg := newAgentsServer(t, agents.AgentDef{Name: "alpha"}, agents.AgentDef{Name: "bravo"})
 	require.NoError(t, reg.AddAgent(agents.AgentDef{Name: "charlie"}))

@@ -96,6 +96,11 @@ type Registry struct {
 // and agents naming tools the server has not registered (the agent is kept,
 // and agents/get answers invalid_agent_definition for it until the tool
 // exists). Register tools before agents for the second check to be useful.
+// errEmptyName rejects an agent nobody could fetch: agents/get takes the
+// name as its only parameter and answers "" as invalid params
+// (conformance#556).
+var errEmptyName = errors.New("agents: dropped an agent with an empty name")
+
 func Register(cfg Config) (*Registry, error) {
 	tp := cfg.TracerProvider
 	if tp == nil {
@@ -118,6 +123,10 @@ func Register(cfg Config) (*Registry, error) {
 	var dupes []string
 	var errs []error
 	for _, def := range cfg.Agents {
+		if def.Name == "" {
+			errs = append(errs, errEmptyName)
+			continue
+		}
 		if _, exists := r.byName[def.Name]; exists {
 			dupes = append(dupes, def.Name)
 			continue
@@ -159,6 +168,9 @@ func Register(cfg Config) (*Registry, error) {
 // agents/list order, and every client listening for agentsListChanged is
 // told.
 func (r *Registry) AddAgent(def AgentDef) error {
+	if def.Name == "" {
+		return errEmptyName
+	}
 	r.mu.Lock()
 	if _, exists := r.byName[def.Name]; exists {
 		r.mu.Unlock()
