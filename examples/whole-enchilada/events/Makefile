@@ -54,8 +54,8 @@ DEMO_CLIENT_SECRET ?= mcpkit-demo-secret-DEMO-ONLY
 # Shared infra composes live under ../../../docker/ and run as their own
 # projects. `make up` does not touch them any more: the events stack owns its
 # postgres, redis and keycloak since the compose merge. Observability stays
-# optional and operator-managed, via `make obsup` or
-# `cd ../../../docker/observability && make up`.
+# optional and operator-managed, via `make obsup`, which starts goapplib's
+# shared lgtm stack (scripts/lgtm.sh) and puts it on the mcpkit network.
 # events-stack.yaml is the ONE canonical stack; compose.dev.yaml overlays it
 # for development (builds from the checkout, publishes DB ports, joins the
 # shared mcpkit network). Every recipe goes through one of these two, because
@@ -68,7 +68,7 @@ COMPOSE_PUBLIC := docker compose -f $(STACK)
 # The events stack owns its own postgres + redis + keycloak now, so
 # docker/backends is no longer part of this example's flow. It stays reachable
 # for examples/agents, which still shares it.
-OBSERVABILITY_COMPOSE := ../../../docker/observability/docker-compose.yml
+LGTM := bash ../../../scripts/lgtm.sh
 
 # Operator knobs reach the recipe scripts through the environment, so a recipe
 # stays one dispatch line instead of re-listing ten VAR="$(VAR)" pairs. The
@@ -102,11 +102,11 @@ build: ## Build all binaries locally (without Docker). push-server stays a refer
 unittest: ## In-process Go tests (no Docker needed; covers tenant-isolation + protocol contracts).
 	go -C event-server test ./... -count=1 -timeout 60s
 
-obsup: ## Bring up the observability stack (grafana/loki/tempo/mimir/otel-collector). Optional.
-	docker compose -f $(OBSERVABILITY_COMPOSE) up -d --wait
+obsup: ## Start the shared lgtm stack, load the mcpkit dashboards, and join it to the mcpkit network. Optional.
+	@$(LGTM) dashboards && $(LGTM) network
 
-obsdown: ## Tear down the observability stack.
-	docker compose -f $(OBSERVABILITY_COMPOSE) down
+obsdown: ## Stop the shared lgtm stack. Other apps' dashboards share it; its data stays in its volume.
+	@$(LGTM) down
 
 # Fails fast with the fix rather than letting Docker report a bare
 # "port is already allocated" from whichever container got there first.
@@ -169,7 +169,7 @@ test: ## Run the walkthrough in non-interactive mode against the running docker 
 	go -C walkthrough run . --non-interactive
 
 predemo: gen-compose ## Clean slate (run ONCE before the demo): WIPE backend data, rebuild images, restart everything, open Keycloak + Grafana. Wiping the DB is deliberate — schema changes ship "fresh deploys only" (no migrations), so a stale volume can crash event-server on AutoMigrate.
-	@COMPOSE="$(COMPOSE)" OBSERVABILITY_COMPOSE=$(OBSERVABILITY_COMPOSE) \
+	@COMPOSE="$(COMPOSE)" LGTM="$(LGTM)" \
 		AUTH_INTROSPECTION_URLS="$(AUTH_INTROSPECTION_URLS)" bash predemo.sh
 
 demo: ## Run the walkthrough interactively against the running stack.

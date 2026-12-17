@@ -4,8 +4,8 @@ package otel
 // ext/otel MeterProvider adapter against an OTLP / stdout / Noop
 // pipeline so example servers emit the canonical MCP metrics that
 // `server/metrics_middleware.go` records via the issue 7 MeterProvider
-// seam. With the local `docker/observability/` stack running, the
-// docker-provisioned Mimir lane lights up.
+// seam. With the local shared lgtm stack (`make lgtm`) running, the
+// lgtm stack's Prometheus lane lights up.
 //
 // Issue 668 (metrics half — paired with PR 735's library work).
 
@@ -32,7 +32,7 @@ const MeterInstrumentationName = "github.com/panyam/mcpkit/server"
 
 // metricsPeriodicReaderInterval is the periodic export interval used
 // in stdout / otlp / auto modes. Demos want responsive panels; 5s
-// matches Mimir's default scrape cadence and the dashboard's 30s
+// matches Prometheus's default scrape cadence and the dashboard's 30s
 // query window so a manual `tools/call` shows up within one panel
 // refresh.
 const metricsPeriodicReaderInterval = 5 * time.Second
@@ -64,14 +64,14 @@ const metricsPeriodicReaderInterval = 5 * time.Second
 //	                     maybe-on-maybe-off semantics).
 //
 // Resource: stdout / otlp / auto modes attach the resolved Resource
-// (service.name + WithResourceAttr extras) so Mimir labels are useful
+// (service.name + WithResourceAttr extras) so Prometheus labels are useful
 // out of the box — pairs symmetrically with the trace / logs sides.
 //
 // Trace ↔ metrics pivot: the ext/otel meter adapter forwards every
 // Add / Record ctx unchanged, and the OTel SDK's default exemplar
 // filter (AlwaysOnSampleParent) reads the active span via the OTel
 // ctx accessor to stamp an exemplar on the measurement. Grafana +
-// Mimir surface these as clickable dots that jump to the matching
+// Prometheus surface these as clickable dots that jump to the matching
 // Tempo trace — closes the loop the SEP-414 work + issue 7 metrics
 // seam set up.
 //
@@ -102,7 +102,7 @@ func SetupMetrics(ctx context.Context, opts ...SetupOption) (core.MeterProvider,
 
 	case ExporterOTLP:
 		if err := probeOTLPEndpoint(cfg.otlpEndpoint); err != nil {
-			log.Printf("commonotel.SetupMetrics: OTLP endpoint %s unreachable (%v) — falling back to Noop. Bring up docker/observability/ to enable metrics, or set EXPORTER='' to silence this warning.", cfg.otlpEndpoint, err)
+			log.Printf("commonotel.SetupMetrics: OTLP endpoint %s unreachable (%v) — falling back to Noop. Run `make lgtm` to start the shared stack and enable metrics, or set EXPORTER='' to silence this warning.", cfg.otlpEndpoint, err)
 			return core.NoopMeterProvider{}, noopShutdown, nil
 		}
 		exp, err := otlpmetricgrpc.New(ctx,

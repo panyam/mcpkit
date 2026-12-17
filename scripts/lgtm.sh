@@ -25,10 +25,9 @@ case ${1:-dashboards} in
     # Compose examples send to the collector by container name on the mcpkit network.
     name=${LGTM_NAME:-goapplib-lgtm}
     sh "$lgtm" up >/dev/null
-    # Compose creates the network and labels it. One made here would lack the labels, and Compose
-    # would then refuse it, so the stack starts first.
-    docker network inspect mcpkit >/dev/null 2>&1 ||
-      { echo "lgtm.sh: no mcpkit network yet; start the compose stack first, then rerun" >&2; exit 1; }
+    # Whichever starts first creates the network. Compose then warns that mcpkit "was not created
+    # for project", which examples/NOTES.md calls harmless.
+    docker network inspect mcpkit >/dev/null 2>&1 || docker network create mcpkit >/dev/null
     if docker network inspect mcpkit -f '{{range .Containers}}{{.Name}} {{end}}' | grep -qw "$name"; then
       echo "lgtm.sh: $name is already on the mcpkit network"
     else

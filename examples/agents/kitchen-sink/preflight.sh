@@ -61,7 +61,7 @@ if tcp_up "$otlp_host" "$otlp_port"; then
 	echo "  [ok]   otel       $OTLP_ENDPOINT"
 else
 	echo "  [warn] otel       $OTLP_ENDPOINT unreachable (traces disabled; use EXPORTER=auto to silently skip)"
-	echo "         -> cd $ROOT/docker/observability && just up   # or: just allup"
+	echo "         -> make -C $ROOT lgtm   # or: just allup"
 fi
 
 # --- Embedder (optional, needed for semantic memory) ---------------------

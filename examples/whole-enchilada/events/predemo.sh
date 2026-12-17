@@ -16,20 +16,22 @@
 #
 # Env (required, supplied by the caller):
 #   COMPOSE                the `docker compose -f ... -f ...` invocation
-#   OBSERVABILITY_COMPOSE  path to docker/observability/docker-compose.yml
+#   LGTM                   the scripts/lgtm.sh invocation
 #   AUTH_INTROSPECTION_URLS  realm introspection endpoints for the auth profile
 set -eu
 
-echo "[predemo] tearing down events (with volumes) + observability..."
+echo "[predemo] tearing down events (with volumes)..."
 ${COMPOSE} --profile auth down -v 2>/dev/null || true
-docker compose -f "${OBSERVABILITY_COMPOSE}" down 2>/dev/null || true
 
-echo "[predemo] starting observability fresh..."
-docker compose -f "${OBSERVABILITY_COMPOSE}" up -d --wait
+# The shared lgtm stack serves other apps too, so predemo starts it if needed
+# and never tears it down.
+echo "[predemo] starting the shared lgtm stack and loading the dashboards..."
+${LGTM} dashboards
 
 echo "[predemo] building + starting the events stack fresh (empty DB → AutoMigrate builds the current schema)..."
 OAUTH_INTROSPECTION_URLS="${AUTH_INTROSPECTION_URLS}" \
   ${COMPOSE} --profile auth up -d --build --wait --wait-timeout 300
+${LGTM} network
 
 echo "[predemo] opening Keycloak admin + Grafana in browser..."
 open http://localhost:8180 2>/dev/null || xdg-open http://localhost:8180 2>/dev/null || echo "  → http://localhost:8180 (admin/admin)"

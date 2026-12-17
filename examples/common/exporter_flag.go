@@ -35,7 +35,7 @@ type TelemetryFlags struct {
 	Exporter *string
 
 	// OTLPEndpoint is the --otlp-endpoint flag value. Default is
-	// commonotel.DefaultOTLPEndpoint (matches docker/observability/).
+	// commonotel.DefaultOTLPEndpoint (matches the shared lgtm stack).
 	// Only consulted when Exporter=="otlp".
 	OTLPEndpoint *string
 }
