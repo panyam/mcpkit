@@ -1,0 +1,8 @@
+# The reference server stays on the 2.0.0-alpha.2 TS SDK, since the stable
+# SDK dropped InMemoryTaskStore and isTerminal. That alpha's
+# @modelcontextprotocol/node allows only @hono/node-server 1.x, and every 1.x
+# has the serveStatic path-decoding advisory. Version 2.1.2 of the node package
+# accepts ^2.1.3 and calls the same getRequestListener, so the alpha runs on
+# 2.x too.
+overrides:
+  "@hono/node-server@<2.1.3": ^2.1.3
