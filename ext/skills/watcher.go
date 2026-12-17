@@ -237,6 +237,16 @@ func (fw *fsWatcher) handleEvent(p *Provider, event fsnotify.Event) {
 	}
 	rel = filepath.ToSlash(rel)
 
+	// Watch a new directory before notifying. The notify rescans, so a
+	// SKILL.md written before the watch was added is found by that walk,
+	// and one written after it raises its own event.
+	if event.Op&fsnotify.Create != 0 {
+		fw.extendWatchIfDir(event.Name)
+	}
+	if event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
+		fw.pruneWatch(event.Name)
+	}
+
 	action, forward := mapFSNotifyOp(event.Op)
 	if forward {
 		change := PathChange{
@@ -244,14 +254,9 @@ func (fw *fsWatcher) handleEvent(p *Provider, event fsnotify.Event) {
 			Action:    action,
 			Timestamp: time.Now(),
 		}
-		_ = p.NotifyChangedEvents(change)
-	}
-
-	if event.Op&fsnotify.Create != 0 {
-		fw.extendWatchIfDir(event.Name)
-	}
-	if event.Op&(fsnotify.Remove|fsnotify.Rename) != 0 {
-		fw.pruneWatch(event.Name)
+		if err := p.NotifyChangedEvents(change); err != nil {
+			fw.reportErr(fmt.Errorf("rescan after %q: %w", rel, err))
+		}
 	}
 }
 

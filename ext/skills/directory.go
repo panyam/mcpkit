@@ -93,7 +93,7 @@ func (p *Provider) resolveDirectoryURI(uri string) (*skillEntry, string, error) 
 	// applied at registration time).
 	var best *skillEntry
 	bestLen := -1
-	for _, s := range p.skills {
+	for _, s := range p.catalog().skills {
 		if hasPrefixSegments(segs, s.uriSegs) && len(s.uriSegs) > bestLen {
 			best = s
 			bestLen = len(s.uriSegs)

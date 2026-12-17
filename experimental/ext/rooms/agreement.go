@@ -223,9 +223,16 @@ func (b *Bridge) listPages(tc core.ToolContext, req core.ToolRequest) (core.Tool
 	b.mu.Lock()
 	roster := b.rosterLocked(p, rooms)
 	b.mu.Unlock()
+	note := strings.Join(rosterNotes(rooms, roster), "; ")
 	text, _ := json.Marshal(roster)
+	if note != "" {
+		text = append(text, "\n"+note...)
+	}
 	res := core.TextResult(string(text))
 	out := map[string]any{"pages": roster}
+	if note != "" {
+		out["note"] = note
+	}
 	if b.scopeFilter {
 		out["stepUp"] = b.stepUpsFor(tc, p, s)
 	}
@@ -259,6 +266,35 @@ func defaultPageLocked(rs *roomState, p Principal, ok func(*pageState) bool) (Pe
 		return agreed[0].peer.ID, 1
 	}
 	return "", len(agreed)
+}
+
+// rosterNotes says why a room in rooms gives the caller nothing to call: no
+// page has joined it, which looks the same as a wrongly named room, or every
+// page in it declined the caller. An empty result means each room has a page
+// that allowed the caller (agni 2586, #1777).
+func rosterNotes(rooms []string, roster []PageInfo) []string {
+	var notes []string
+	for _, r := range slices.Sorted(slices.Values(rooms)) {
+		total, allowed := 0, 0
+		for _, pg := range roster {
+			if pg.Resource != r {
+				continue
+			}
+			total++
+			if pg.Allowed {
+				allowed++
+			}
+		}
+		switch {
+		case total == 0:
+			notes = append(notes, "no page has joined "+r)
+		case allowed == 0 && total == 1:
+			notes = append(notes, "1 page in "+r+" hasn't allowed you")
+		case allowed == 0:
+			notes = append(notes, fmt.Sprintf("%d pages in %s haven't allowed you", total, r))
+		}
+	}
+	return notes
 }
 
 // rosterLocked lists the listed pages of rooms, sorted by room and then page,

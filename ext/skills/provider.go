@@ -3,6 +3,7 @@ package skills
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -11,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/panyam/mcpkit/core"
@@ -21,17 +23,17 @@ import (
 // presence, and exposes each skill's files as MCP resources under the
 // skill:// URI convention.
 //
-// A Provider is built once via NewProvider and is immutable thereafter.
-// The walk that populates the resource map happens at construction time
-// and surfaces any structural violation (name mismatch, nested skill,
-// invalid skill name) as a typed error before any resource is registered
-// with a server. The hot-reload path (ext/skills issue 564) is a separate
-// affordance built on top of this one.
+// NewProvider walks the FS once and surfaces any structural violation
+// (name mismatch, invalid skill name) as a typed error before any resource
+// is registered with a server.
 type Provider struct {
-	cfg       providerConfig
-	skills    []*skillEntry
-	resources []*resourceEntry
-	byURI     map[string]*resourceEntry
+	cfg providerConfig
+	cat atomic.Pointer[catalog]
+
+	// rescanMu orders catalog swaps against each other and against
+	// RegisterWith, so the server's resources always match the catalog
+	// last published.
+	rescanMu sync.Mutex
 
 	versionMu sync.RWMutex
 	version   uint64
@@ -46,6 +48,15 @@ type Provider struct {
 	draining      bool
 
 	watcher *fsWatcher
+}
+
+// catalog is one walk's result: the skills found and the resources they
+// serve. A Provider reads it through an atomic pointer and never mutates a
+// published catalog, so a reader sees one walk's view from start to end.
+type catalog struct {
+	skills    []*skillEntry
+	resources []*resourceEntry // sorted by URI
+	byURI     map[string]*resourceEntry
 }
 
 type skillEntry struct {
@@ -66,8 +77,8 @@ type resourceEntry struct {
 
 // NewProvider walks the configured fs.FS and returns a Provider with
 // every skill's files mapped to MCP resources under the skill:// URI
-// scheme. The walk is single-pass at construction time, then the
-// resource map is fixed.
+// scheme. Refresh, and NotifyChangedEvents for a created, deleted or
+// SKILL.md path, walk the FS again and swap in the new set.
 //
 // Errors at construction:
 //   - ErrProviderMissingFS when neither WithFS nor WithDirectory was
@@ -91,10 +102,12 @@ func NewProvider(opts ...ProviderOption) (*Provider, error) {
 		cfg.root = "."
 	}
 
-	p := &Provider{cfg: cfg, byURI: map[string]*resourceEntry{}}
-	if err := p.walk(); err != nil {
+	p := &Provider{cfg: cfg}
+	cat, err := buildCatalog(&p.cfg)
+	if err != nil {
 		return nil, err
 	}
+	p.cat.Store(cat)
 	if cfg.fsWatcherEnabled {
 		if cfg.hostRoot == "" {
 			return nil, ErrFSWatcherMissingHostRoot
@@ -108,17 +121,56 @@ func NewProvider(opts ...ProviderOption) (*Provider, error) {
 	return p, nil
 }
 
-// walk runs the three-phase discovery: find all SKILL.md locations,
-// reject nested skills via sorted-prefix comparison, then per skill
-// parse the manifest and register every file in its subtree as a
-// resource.
-func (p *Provider) walk() error {
+// catalog returns the catalog from the most recent successful walk.
+func (p *Provider) catalog() *catalog {
+	return p.cat.Load()
+}
+
+// rescan walks the FS again. On success it publishes the new catalog and,
+// once RegisterWith has bound a server, swaps the server's skill resources
+// to match in one batch. SwapResources sends no notification, so the
+// caller's own list_changed broadcast is the only one. On error the
+// previous catalog stays in place.
+func (p *Provider) rescan() error {
+	p.rescanMu.Lock()
+	defer p.rescanMu.Unlock()
+	next, err := buildCatalog(&p.cfg)
+	if err != nil {
+		return err
+	}
+	prev := p.cat.Swap(next)
+
+	p.versionMu.RLock()
+	srv := p.srv
+	p.versionMu.RUnlock()
+	if srv == nil {
+		return nil
+	}
+	add := make([]server.Resource, 0, len(next.resources))
+	for _, r := range next.resources {
+		add = append(add, server.Resource{ResourceDef: p.defFor(r), Handler: p.makeHandler(r)})
+	}
+	var remove []string
+	for _, r := range prev.resources {
+		if _, kept := next.byURI[r.URI]; !kept {
+			remove = append(remove, r.URI)
+		}
+	}
+	srv.Registry().SwapResources(add, remove)
+	return nil
+}
+
+// buildCatalog walks cfg.fsys: it finds every SKILL.md, then per skill
+// parses the manifest and registers every file in its subtree as a
+// resource. Resources come back sorted by URI.
+func buildCatalog(cfg *providerConfig) (*catalog, error) {
+	c := &catalog{byURI: map[string]*resourceEntry{}}
 	var skillDirs []string
-	walkErr := fs.WalkDir(p.cfg.fsys, p.cfg.root, func(walkPath string, d fs.DirEntry, err error) error {
+	walkErr := fs.WalkDir(cfg.fsys, cfg.root, func(walkPath string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
-		if skip, err := p.cfg.skipHidden(walkPath, p.cfg.root, d); skip {
+		if skip, err := cfg.skipHidden(walkPath, cfg.root, d); skip {
 			return err
 		}
 		if d.IsDir() {
@@ -135,7 +187,7 @@ func (p *Provider) walk() error {
 		return nil
 	})
 	if walkErr != nil {
-		return fmt.Errorf("skills: walk: %w", walkErr)
+		return nil, fmt.Errorf("skills: walk: %w", walkErr)
 	}
 
 	sort.Strings(skillDirs)
@@ -150,11 +202,14 @@ func (p *Provider) walk() error {
 	}
 
 	for _, dir := range skillDirs {
-		if err := p.registerSkill(dir, owned); err != nil {
-			return err
+		if err := c.registerSkill(cfg, dir, owned); err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	sort.Slice(c.resources, func(i, j int) bool {
+		return c.resources[i].URI < c.resources[j].URI
+	})
+	return c, nil
 }
 
 // registerSkill catalogs one skill and registers a resource for each file it
@@ -170,9 +225,9 @@ func (p *Provider) walk() error {
 // manifest complete over the whole subtree — see Indexer.buildResources. A
 // file therefore appears in two manifests and at one URI, which is exactly
 // what the SEP's completeness rule describes.
-func (p *Provider) registerSkill(dirPath string, owned map[string]bool) error {
+func (c *catalog) registerSkill(cfg *providerConfig, dirPath string, owned map[string]bool) error {
 	skillFilePath := path.Join(dirPath, ManifestFilename)
-	src, err := fs.ReadFile(p.cfg.fsys, skillFilePath)
+	src, err := fs.ReadFile(cfg.fsys, skillFilePath)
 	if err != nil {
 		return fmt.Errorf("skills: read %s: %w", skillFilePath, err)
 	}
@@ -189,8 +244,8 @@ func (p *Provider) registerSkill(dirPath string, owned map[string]bool) error {
 		return fmt.Errorf("skills: %s: %w", skillFilePath, err)
 	}
 
-	uriSegs := make([]string, 0, len(p.cfg.uriPrefix)+strings.Count(dirPath, "/")+1)
-	uriSegs = append(uriSegs, p.cfg.uriPrefix...)
+	uriSegs := make([]string, 0, len(cfg.uriPrefix)+strings.Count(dirPath, "/")+1)
+	uriSegs = append(uriSegs, cfg.uriPrefix...)
 	uriSegs = append(uriSegs, strings.Split(dirPath, "/")...)
 
 	skill := &skillEntry{
@@ -199,17 +254,17 @@ func (p *Provider) registerSkill(dirPath string, owned map[string]bool) error {
 		fm:      fm,
 		body:    body,
 	}
-	p.skills = append(p.skills, skill)
+	c.skills = append(c.skills, skill)
 
-	if p.cfg.archiveMode != ArchiveFormatUnknown {
-		return p.registerArchive(skill)
+	if cfg.archiveMode != ArchiveFormatUnknown {
+		return c.registerArchive(skill, cfg.archiveMode)
 	}
 
-	return fs.WalkDir(p.cfg.fsys, dirPath, func(walkPath string, d fs.DirEntry, walkErr error) error {
+	return fs.WalkDir(cfg.fsys, dirPath, func(walkPath string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
 		}
-		if skip, err := p.cfg.skipHidden(walkPath, dirPath, d); skip {
+		if skip, err := cfg.skipHidden(walkPath, dirPath, d); skip {
 			return err
 		}
 		if d.IsDir() {
@@ -230,34 +285,33 @@ func (p *Provider) registerSkill(dirPath string, owned map[string]bool) error {
 			return nil
 		}
 		fileSegs := strings.Split(rel, "/")
-		return p.registerResource(skill, fileSegs, walkPath)
+		return c.registerResource(skill, fileSegs, walkPath)
 	})
 }
 
-func (p *Provider) registerArchive(skill *skillEntry) error {
-	suffix := p.cfg.archiveMode.Suffix()
-	uri := Scheme + "://" + joinSegments(skill.uriSegs) + suffix
-	if _, exists := p.byURI[uri]; exists {
+func (c *catalog) registerArchive(skill *skillEntry, mode ArchiveFormat) error {
+	uri := Scheme + "://" + joinSegments(skill.uriSegs) + mode.Suffix()
+	if _, exists := c.byURI[uri]; exists {
 		return fmt.Errorf("skills: duplicate archive URI %q", uri)
 	}
 	entry := &resourceEntry{
 		URI:       uri,
 		skill:     skill,
 		fsPath:    skill.dirPath,
-		mimeType:  p.cfg.archiveMode.MimeType(),
+		mimeType:  mode.MimeType(),
 		isArchive: true,
 	}
-	p.resources = append(p.resources, entry)
-	p.byURI[uri] = entry
+	c.resources = append(c.resources, entry)
+	c.byURI[uri] = entry
 	return nil
 }
 
-func (p *Provider) registerResource(skill *skillEntry, fileSegs []string, fsPath string) error {
+func (c *catalog) registerResource(skill *skillEntry, fileSegs []string, fsPath string) error {
 	all := make([]string, 0, len(skill.uriSegs)+len(fileSegs))
 	all = append(all, skill.uriSegs...)
 	all = append(all, fileSegs...)
 	uri := Scheme + "://" + strings.Join(all, "/")
-	if _, exists := p.byURI[uri]; exists {
+	if _, exists := c.byURI[uri]; exists {
 		return fmt.Errorf("skills: duplicate resource URI %q", uri)
 	}
 	entry := &resourceEntry{
@@ -267,8 +321,8 @@ func (p *Provider) registerResource(skill *skillEntry, fileSegs []string, fsPath
 		mimeType:   detectMimeType(fileSegs),
 		isManifest: len(fileSegs) == 1 && fileSegs[0] == ManifestFilename,
 	}
-	p.resources = append(p.resources, entry)
-	p.byURI[uri] = entry
+	c.resources = append(c.resources, entry)
+	c.byURI[uri] = entry
 	return nil
 }
 
@@ -276,11 +330,9 @@ func (p *Provider) registerResource(skill *skillEntry, fileSegs []string, fsPath
 // URI-sorted order, suitable for inspection or for callers that need a
 // list view without going through a server registration.
 func (p *Provider) Resources() []core.ResourceDef {
-	sort.SliceStable(p.resources, func(i, j int) bool {
-		return p.resources[i].URI < p.resources[j].URI
-	})
-	out := make([]core.ResourceDef, 0, len(p.resources))
-	for _, r := range p.resources {
+	cat := p.catalog()
+	out := make([]core.ResourceDef, 0, len(cat.resources))
+	for _, r := range cat.resources {
 		out = append(out, p.defFor(r))
 	}
 	return out
@@ -312,16 +364,14 @@ func (p *Provider) Resources() []core.ResourceDef {
 // an empty array. Use WithIndexCacheTTL to tune the Indexer's cache
 // freshness.
 func (p *Provider) RegisterWith(srv *server.Server) {
+	p.rescanMu.Lock()
 	p.versionMu.Lock()
 	p.srv = srv
 	p.versionMu.Unlock()
-
-	sort.SliceStable(p.resources, func(i, j int) bool {
-		return p.resources[i].URI < p.resources[j].URI
-	})
-	for _, r := range p.resources {
+	for _, r := range p.catalog().resources {
 		srv.RegisterResource(p.defFor(r), p.makeHandler(r))
 	}
+	p.rescanMu.Unlock()
 	srv.RegisterExtension(SkillsExtension{DirectoryRead: !p.cfg.suppressDirectoryRead})
 	if !p.cfg.suppressDirectoryRead {
 		srv.HandleMethod(MethodResourcesDirectoryRead, p.handleDirectoryRead)
@@ -412,12 +462,46 @@ func (p *Provider) NotifyChanged(paths ...string) error {
 // changes by polling skills/list and comparing the MetaKeyVersion
 // value in the result's _meta.
 //
+// # Rescan
+//
+// An event with ChangeActionCreated or ChangeActionDeleted, or one whose
+// path ends in SKILL.md, can change the set of skills or their
+// frontmatter, so NotifyChangedEvents walks the FS again first, as
+// Refresh does. A plain modify of any other file skips the walk, because
+// reads already go to the FS. A failed walk keeps the previous catalog;
+// the broadcast still goes out and the walk's error is returned.
+//
 // # Lifecycle
 //
 // Safe to call before RegisterWith (the broadcast is a no-op until a
 // server is bound) and from any goroutine. After Close(), version and
 // Indexer cache invalidation still fire but broadcasts are suppressed.
 func (p *Provider) NotifyChangedEvents(events ...PathChange) error {
+	var rerr error
+	if needsRescan(events) {
+		rerr = p.rescan()
+	}
+	return errors.Join(rerr, p.notifyChanged(events))
+}
+
+// needsRescan reports whether events can change which skills exist or
+// what their frontmatter says.
+func needsRescan(events []PathChange) bool {
+	for _, ev := range events {
+		switch {
+		case ev.Path == "":
+		case ev.Action == ChangeActionCreated, ev.Action == ChangeActionDeleted:
+			return true
+		case path.Base(ev.Path) == ManifestFilename:
+			return true
+		}
+	}
+	return false
+}
+
+// notifyChanged bumps the version, invalidates the Indexer and schedules
+// the broadcast; NotifyChangedEvents documents the semantics.
+func (p *Provider) notifyChanged(events []PathChange) error {
 	now := time.Now()
 
 	p.versionMu.Lock()
@@ -475,11 +559,19 @@ func (p *Provider) NotifyChangedEvents(events ...PathChange) error {
 }
 
 // Refresh signals "something in the underlying content changed but I
-// don't know what." Bumps the version counter, invalidates the Indexer
-// cache, and (subject to coalesce + throttle) broadcasts an empty-paths
+// don't know what." It walks the FS again, so a skill added or removed
+// since the last walk appears in or leaves resources/list and skills/list,
+// and a changed SKILL.md frontmatter shows in both. Then it bumps the
+// version counter, invalidates the Indexer cache, and (subject to coalesce
+// + throttle) broadcasts an empty-paths
 // notifications/resources/list_changed event. Subscribers seeing an
-// empty Paths map should re-read everything; the Version bump remains
-// the load-bearing identity.
+// empty Paths map should re-read everything; the Version bump identifies
+// the change.
+//
+// When the walk fails, for example on a SKILL.md whose name does not match
+// its directory, the previous catalog keeps serving. Refresh still bumps
+// the version and broadcasts, since other content may have changed, and
+// returns the walk's error (the same typed errors NewProvider returns).
 //
 // Use from adopter-driven hot-reload hooks (webhook handler, build
 // pipeline, manual sweep) when the caller doesn't have a precise
@@ -487,7 +579,8 @@ func (p *Provider) NotifyChangedEvents(events ...PathChange) error {
 // NotifyChanged / NotifyChangedEvents instead so subscribers get the
 // richer payload.
 func (p *Provider) Refresh() error {
-	return p.NotifyChangedEvents()
+	rerr := p.rescan()
+	return errors.Join(rerr, p.notifyChanged(nil))
 }
 
 // Close stops any pending broadcast timer, stops the fsnotify Detector

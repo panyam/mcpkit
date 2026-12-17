@@ -127,9 +127,9 @@ func WithListCacheHints(ttlMs int, cacheScope string) IndexerOption {
 
 // NewIndexer constructs an Indexer that draws skills from provider.
 // The provider must already be populated (NewProvider returned without
-// error); subsequent changes to the provider's catalog are not picked
-// up here. Live mutation is the concern of ext/skills issue 564
-// (hot-reload).
+// error). The Indexer reads the provider's current catalog on every
+// build, so a skill that a Refresh adds or removes shows in the next
+// skills/list.
 func NewIndexer(provider *Provider, opts ...IndexerOption) *Indexer {
 	idx := &Indexer{provider: provider, cfg: indexerConfig{
 		mtimeChecks:    true,
@@ -175,7 +175,7 @@ func (i *Indexer) isFresh() bool {
 	if !i.cfg.mtimeChecks || i.cached.noMtime {
 		return i.cfg.ttl > 0
 	}
-	for _, skill := range i.provider.skills {
+	for _, skill := range i.provider.catalog().skills {
 		want, ok := i.cached.mtimes[skill.dirPath]
 		if !ok {
 			return false
@@ -295,11 +295,12 @@ func (i *Indexer) Entries() ([]SkillEntry, error) {
 // Sorted by URI so a listing is stable across calls, which cursor-based
 // pagination depends on.
 func (i *Indexer) buildEntries() ([]SkillEntry, map[string]time.Time, bool, error) {
-	out := make([]SkillEntry, 0, len(i.provider.skills))
-	mtimes := make(map[string]time.Time, len(i.provider.skills))
+	skills := i.provider.catalog().skills
+	out := make([]SkillEntry, 0, len(skills))
+	mtimes := make(map[string]time.Time, len(skills))
 	var anyZeroMtime bool
 
-	for _, skill := range i.provider.skills {
+	for _, skill := range skills {
 		resources, err := i.buildResources(skill)
 		if err != nil {
 			return nil, nil, false, err

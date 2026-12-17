@@ -207,6 +207,31 @@ func (r *Registry) RemoveResource(uri string) bool {
 	return ok
 }
 
+// SwapResources adds or replaces each resource in add and removes each URI
+// in remove, under one lock. Readers see either none of the change or all of
+// it. A URI in both lists ends up removed. Removing an unknown URI is a no-op.
+//
+// SwapResources never calls OnChange. A caller that rebuilds a whole set of
+// resources at once, such as a skills provider rescanning its directory,
+// sends one notifications/resources/list_changed of its own. With
+// AddResource and RemoveResource it would send one per resource instead.
+func (r *Registry) SwapResources(add []Resource, remove []string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, res := range add {
+		if _, exists := r.resources[res.URI]; !exists {
+			r.resourceOrder = append(r.resourceOrder, res.URI)
+		}
+		r.resources[res.URI] = resourceEntry{def: res.ResourceDef, handler: res.Handler}
+	}
+	for _, uri := range remove {
+		if _, ok := r.resources[uri]; ok {
+			delete(r.resources, uri)
+			r.resourceOrder = removeFromOrder(r.resourceOrder, uri)
+		}
+	}
+}
+
 // AddResourceTemplate adds a resource template to the registry. Thread-safe.
 // Broadcasts notifications/resources/list_changed if OnChange is set.
 func (r *Registry) AddResourceTemplate(def core.ResourceTemplate, handler core.TemplateHandler) {
