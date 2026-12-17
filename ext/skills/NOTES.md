@@ -316,6 +316,28 @@ The root itself may be hidden, as `~/.claude/skills` is. Only entries below it a
 
 `PackSkill` skips hidden entries too, so `mcpskills pack` no longer ships a skill's `.git/`.
 
+## Refresh walks the FS again (#1766)
+
+Until #1766 the Provider walked its FS once, in `NewProvider`. `Refresh` bumped the version and
+broadcast, but a skill added after start never reached `resources/list` or `skills/list`. A changed
+frontmatter description never did either, because the Indexer reads the parsed frontmatter from the
+walk. Only file bodies came through, since a read opens the FS.
+
+Each walk now builds a `catalog`, and the Provider publishes it through an atomic pointer. A reader
+loads it once, so it never sees half of one walk and half of another. `Refresh` walks the FS
+again. So does `NotifyChangedEvents`, for a created or deleted path or a `SKILL.md`. A plain modify
+of another file skips the walk. A failed walk, such as a `SKILL.md` whose name doesn't match its
+directory, keeps the old catalog and returns the typed error. The broadcast still goes out.
+
+The server's resources change in one `Registry.SwapResources` call. That call sends no notification.
+The Provider's own coalesced `list_changed` is the only one a client sees.
+`AddResource` and `RemoveResource` would each broadcast on their own, so adding a skill with three
+files would send three bare notifications and break `WithMinBroadcastInterval`.
+`TestRefresh_OneBroadcastPerRescan` counts 7 broadcasts with the per-item calls and 1 with the swap.
+
+The watcher adds a new directory to its watch set before it notifies. A `SKILL.md` written before
+the watch existed is found by the rescan, and one written after raises its own event.
+
 ## Client-side obligations we do not implement yet
 
 - **Duplicate names.** The SEP makes it a host MUST: names are not guaranteed unique, and on a

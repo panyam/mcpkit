@@ -77,8 +77,8 @@ type resourceEntry struct {
 
 // NewProvider walks the configured fs.FS and returns a Provider with
 // every skill's files mapped to MCP resources under the skill:// URI
-// scheme. The walk is single-pass at construction time, then the
-// resource map is fixed.
+// scheme. Refresh, and NotifyChangedEvents for a created, deleted or
+// SKILL.md path, walk the FS again and swap in the new set.
 //
 // Errors at construction:
 //   - ErrProviderMissingFS when neither WithFS nor WithDirectory was

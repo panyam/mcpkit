@@ -127,9 +127,9 @@ func WithListCacheHints(ttlMs int, cacheScope string) IndexerOption {
 
 // NewIndexer constructs an Indexer that draws skills from provider.
 // The provider must already be populated (NewProvider returned without
-// error); subsequent changes to the provider's catalog are not picked
-// up here. Live mutation is the concern of ext/skills issue 564
-// (hot-reload).
+// error). The Indexer reads the provider's current catalog on every
+// build, so a skill that a Refresh adds or removes shows in the next
+// skills/list.
 func NewIndexer(provider *Provider, opts ...IndexerOption) *Indexer {
 	idx := &Indexer{provider: provider, cfg: indexerConfig{
 		mtimeChecks:    true,
