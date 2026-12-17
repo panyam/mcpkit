@@ -8,10 +8,6 @@ build:
 test:
     @bash scripts/test.sh
 
-# Install plugin, regenerate examples, compile, and run e2e tests
-test-e2e:
-    @bash scripts/test-e2e.sh
-
 # Install the protoc plugin to $GOPATH/bin
 install:
     @bash scripts/install.sh

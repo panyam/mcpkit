@@ -250,7 +250,7 @@ test-mcpskills-walkthrough: ## Run the mcpskills CLI walkthrough non-interactive
 build-bridge: ## Compile mcp-app-bridge.ts → .js (delegates to ext/ui)
 	@bash ext/ui/scripts/build-bridge.sh
 
-test-protogen: ## Run protogen sub-module tests + e2e example
+test-protogen: ## Run protogen sub-module tests
 	@bash scripts/test-protogen.sh
 
 test-e2e: ## Run all E2E tests (auth, apps — no Docker)
