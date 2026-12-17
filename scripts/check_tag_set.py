@@ -41,7 +41,12 @@ def tagged(root: str) -> set[str]:
 def modules(root: str) -> list[str]:
     found = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_PARTS]
+        # A subdirectory with its own .git is another checkout (a nested
+        # worktree or clone), whose modules are not this repo's.
+        dirnames[:] = [
+            d for d in dirnames
+            if d not in SKIP_PARTS and not os.path.exists(os.path.join(dirpath, d, ".git"))
+        ]
         if "go.mod" not in filenames:
             continue
         rel = os.path.relpath(dirpath, root).replace(os.sep, "/")

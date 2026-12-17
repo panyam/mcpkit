@@ -35,11 +35,6 @@ const eventsExtensionID = "io.modelcontextprotocol/events"
 // Revisions that use the stateless SEP-2575 lifecycle.
 var statelessVersions = map[string]bool{"2026-07-28": true}
 
-type descriptor struct {
-	Name     string   `json:"name"`
-	Delivery []string `json:"delivery"`
-}
-
 func main() {
 	if len(os.Args) < 2 {
 		log.Fatal("usage: conformance-client <server-url>")
@@ -97,25 +92,21 @@ func main() {
 		}
 	}
 
-	res, err := c.Call(ctx, "events/list", map[string]any{})
+	// Through the SDK's List, which drops event types with invalid
+	// x-mcp-header annotations and remembers each type's Mcp-Param headers.
+	defs, err := eventsclient.List(ctx, c)
 	if err != nil {
-		log.Fatalf("events/list: %v", err)
-	}
-	var listed struct {
-		Events []descriptor `json:"events"`
-	}
-	if err := json.Unmarshal(res.Raw, &listed); err != nil {
 		log.Fatalf("events/list: %v", err)
 	}
 
 	var receiverURL string
-	for _, d := range listed.Events {
+	for _, d := range defs {
 		if len(d.Delivery) == 0 {
 			continue
 		}
 		switch d.Delivery[0] {
 		case "push":
-			stream, err := eventsclient.Stream(ctx, c, eventsclient.StreamOptions{EventName: d.Name})
+			stream, err := eventsclient.Stream(ctx, c, eventsclient.StreamOptions{EventName: d.Name, Heartbeat: suggestedHeartbeat()})
 			if err != nil {
 				log.Printf("events/stream %s: %v", d.Name, err)
 				continue
@@ -162,6 +153,17 @@ func runDuration() time.Duration {
 		ctx.DurationMs = 8000
 	}
 	return time.Duration(ctx.DurationMs) * time.Millisecond
+}
+
+// suggestedHeartbeat is context.heartbeatMs from MCP_CONFORMANCE_CONTEXT, the
+// interval a scenario wants the client to suggest on events/stream. Zero, the
+// default, suggests nothing.
+func suggestedHeartbeat() time.Duration {
+	var ctx struct {
+		HeartbeatMs int `json:"heartbeatMs"`
+	}
+	_ = json.Unmarshal([]byte(os.Getenv("MCP_CONFORMANCE_CONTEXT")), &ctx)
+	return time.Duration(ctx.HeartbeatMs) * time.Millisecond
 }
 
 // startReceiver serves a callback that accepts every delivery. The webhook

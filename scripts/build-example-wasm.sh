@@ -17,7 +17,9 @@ pkg="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("pack
 out="$dir/web/dist"
 mkdir -p "$out"
 (cd "$dir" && GOOS=js GOARCH=wasm go build -trimpath -ldflags='-s -w' -o "$out/server.wasm" "$pkg")
-cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/"
+# GOROOT's copy is read-only, and cp keeps the mode, so -f and chmod let the next run replace it.
+cp -f "$(go env GOROOT)/lib/wasm/wasm_exec.js" "$out/"
+chmod u+w "$out/wasm_exec.js"
 cp "$here/../examples/common/web/index.html" "$here/../examples/common/web/worker.js" "$manifest" "$out/"
 size=$(wc -c <"$out/server.wasm" | tr -d ' ')
 gz=$(gzip -9 -c "$out/server.wasm" | wc -c | tr -d ' ')

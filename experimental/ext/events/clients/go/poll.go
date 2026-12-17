@@ -168,7 +168,7 @@ func (p *PollCall) pollOnce(ctx context.Context, sess *client.Client, opts PollO
 			opts.OnListChanged()
 		}
 	})
-	raw, err := sess.CallContext(ctx, cc, "events/poll", params)
+	raw, err := callNamed(ctx, sess, cc, "events/poll", params)
 	if err != nil {
 		return pollResult{}, err
 	}

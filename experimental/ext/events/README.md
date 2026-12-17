@@ -365,6 +365,28 @@ backfill, _ := eventsclient.Poll(ctx, c, eventsclient.PollOptions{EventName: "ro
 
 `Receiver` also refuses a delivery whose timestamp is more than five minutes from its clock, either way, so a captured POST cannot be replayed later. `WithTimestampTolerance` changes the window and `0` turns the check off. A receiver built some other way can call `events.TimestampWithinTolerance` beside the signature verifiers, which check only the HMAC.
 
+### Push heartbeats
+
+`events/stream` grants a heartbeat interval on every `notifications/events/active` as `heartbeatMs`. A client may suggest one, and the server clamps it to `Config.StreamHeartbeatMin` and `StreamHeartbeatMax` (1s and 60s by default). With no suggestion the grant is `StreamHeartbeatInterval` (30s by default). A heartbeat follows whenever the grant passes with no other frame. In the Go client, `StreamOptions.Heartbeat` sets the suggestion. `Stream` treats three grants of silence as a dead stream and reconnects, after a random wait.
+
+### Headers from subscription arguments
+
+An event type can mirror an argument into an HTTP header by marking the property with `x-mcp-header`, as tools do under SEP-2243:
+
+```go
+events.EventDef{
+    Name: "incident.created",
+    InputSchema: map[string]any{
+        "type": "object",
+        "properties": map[string]any{
+            "region": map[string]any{"type": "string", "x-mcp-header": "Region"},
+        },
+    },
+}
+```
+
+On Streamable HTTP, every `events/poll`, `events/stream`, `events/subscribe` and `events/unsubscribe` for that type then needs `Mcp-Param-Region` matching `arguments.region`. The server refuses a missing or different header with HTTP 400 and `-32020`. The Go client sends the headers after `List`, and on `-32020` it lists again and retries once. Header values are visible to proxies, so don't annotate arguments that may hold sensitive data.
+
 ## Deployment
 
 For private-cloud / WAF-fronted deployments, see [`DEPLOYMENT.md`](DEPLOYMENT.md), which covers egress patterns, WAF allowlist guidance, SSRF guards, retry/backoff timing for proxy tuning, and TTL refresh as keepalive.
