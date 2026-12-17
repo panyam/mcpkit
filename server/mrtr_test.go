@@ -371,3 +371,45 @@ func connectMRTRClient(t *testing.T, srv *Server, opts ...client.ClientOption) *
 	t.Cleanup(func() { c.Close() })
 	return c
 }
+
+// Each inputResponses value answers one inputRequest with a result object
+// (SEP-2322). A number, string, array or null is malformed, so tools/call
+// and prompts/get reject it with -32602 before the handler runs (#1797).
+func TestMRTR_NonObjectInputResponseRejected(t *testing.T) {
+	srv := NewServer(core.ServerInfo{Name: "mrtr-validate-test", Version: "0.0.1"})
+	var ran bool
+	srv.RegisterTool(core.ToolDef{Name: "asks", InputSchema: map[string]any{"type": "object"}},
+		func(ctx core.ToolContext, req core.ToolRequest) (core.ToolResponse, error) {
+			ran = true
+			return core.TextResult("ok"), nil
+		})
+	srv.RegisterPrompt(core.PromptDef{Name: "asks"},
+		func(core.PromptContext, core.PromptRequest) (core.PromptResponse, error) {
+			ran = true
+			return core.PromptResult{}, nil
+		})
+	c := connectMRTRClient(t, srv)
+
+	for _, bad := range []any{12345, "Alice", []any{1}, nil} {
+		for _, method := range []string{"tools/call", "prompts/get"} {
+			ran = false
+			params := map[string]any{"name": "asks", "inputResponses": map[string]any{"user_name": bad}}
+			if method == "tools/call" {
+				params["arguments"] = map[string]any{}
+			}
+			_, err := c.Call(t.Context(), method, params)
+			rpcErr, ok := err.(*client.RPCError)
+			if !ok || rpcErr.Code != core.ErrCodeInvalidParams {
+				t.Errorf("%s with user_name=%v: err = %v, want -32602", method, bad, err)
+			}
+			if ran {
+				t.Errorf("%s with user_name=%v: handler ran", method, bad)
+			}
+		}
+	}
+
+	if _, err := c.Call(t.Context(), "tools/call", map[string]any{"name": "asks", "arguments": map[string]any{},
+		"inputResponses": map[string]any{"user_name": map[string]any{"action": "accept"}}}); err != nil {
+		t.Errorf("object inputResponse: %v", err)
+	}
+}

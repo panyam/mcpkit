@@ -1,9 +1,12 @@
 package server
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -119,6 +122,24 @@ func (r *mrtrRuntime) verifyRequestState(token, toolName string) (core.MRTRRound
 		return core.MRTRRoundState{}, core.ErrRequestStateInvalidSignature
 	}
 	return state, nil
+}
+
+// checkInputResponses returns an error naming the first key whose value
+// is not a JSON object. Each value answers one inputRequest with a result
+// object (SEP-2322), so a number, string, array or null is malformed.
+func checkInputResponses(in map[string]json.RawMessage) error {
+	keys := make([]string, 0, len(in))
+	for k := range in {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		v := bytes.TrimSpace(in[k])
+		if len(v) == 0 || v[0] != '{' {
+			return fmt.Errorf("inputResponses[%q] must be an object, got %s", k, v)
+		}
+	}
+	return nil
 }
 
 // mergeInputResponses overlays current round responses onto the accumulated
