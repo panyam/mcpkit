@@ -183,21 +183,23 @@ func TestStatelessRouting_DualMode_RemovedMethodReturns404(t *testing.T) {
 	_, url, teardown := newStatelessTestServer(t, stateless.ModeDual)
 	defer teardown()
 
-	// Force the stateless path via the body _meta envelope even though
-	// the method itself is "ping" (which is legacy-only). Signal 3
-	// (_meta.protocolVersion present) routes to stateless; the
-	// dispatcher then -32601s because "ping" isn't a stateless method.
-	resp := postStatelessJSON(t, url, map[string]any{
-		"jsonrpc": "2.0", "id": 1, "method": "ping",
-		"params": validMetaParams(),
-	}, map[string]string{mcpProtocolVersionHeader: draftVersion})
-	if resp.StatusCode != 404 {
-		body, _ := io.ReadAll(resp.Body)
-		t.Errorf("status %d, want 404; body=%s", resp.StatusCode, string(body))
-	}
-	r := decode(t, resp)
-	if r.Error == nil || r.Error.Code != core.ErrCodeMethodNotFound {
-		t.Errorf("expected -32601, got %+v", r.Error)
+	// The body _meta envelope routes each request to the stateless wire,
+	// which -32601s it because SEP-2575 removed the method. initialize is
+	// among them (#1797): a legacy initialize carries no _meta envelope.
+	for _, method := range []string{"ping", "initialize"} {
+		resp := postStatelessJSON(t, url, map[string]any{
+			"jsonrpc": "2.0", "id": 1, "method": method,
+			"params": validMetaParams(),
+		}, map[string]string{mcpProtocolVersionHeader: draftVersion})
+		if resp.StatusCode != 404 {
+			body, _ := io.ReadAll(resp.Body)
+			t.Errorf("%s: status %d, want 404; body=%s", method, resp.StatusCode, string(body))
+			continue
+		}
+		r := decode(t, resp)
+		if r.Error == nil || r.Error.Code != core.ErrCodeMethodNotFound {
+			t.Errorf("%s: expected -32601, got %+v", method, r.Error)
+		}
 	}
 }
 
@@ -377,8 +379,12 @@ func TestStatelessRouting_DetectionPriorities(t *testing.T) {
 		paramsOK bool // include valid _meta envelope
 		want     wireKind
 	}{
-		{"initialize → legacy regardless of stateless header",
-			"initialize", map[string]string{mcpProtocolVersionHeader: draftVersion}, true, wireLegacy},
+		{"initialize without _meta → legacy, even with the stateless header",
+			"initialize", map[string]string{mcpProtocolVersionHeader: draftVersion}, false, wireLegacy},
+		{"initialize with _meta → stateless, which refuses it (#1797)",
+			"initialize", map[string]string{mcpProtocolVersionHeader: draftVersion}, true, wireStateless},
+		{"notifications/initialized with _meta → stateless (#1797)",
+			"notifications/initialized", nil, true, wireStateless},
 		{"server/discover → stateless", "server/discover", nil, true, wireStateless},
 		{"header alone is not a wire signal (universal post-init header)",
 			"tools/list", map[string]string{mcpProtocolVersionHeader: draftVersion}, false, wireLegacy},
