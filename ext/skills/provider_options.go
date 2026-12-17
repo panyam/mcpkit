@@ -186,14 +186,15 @@ func WithArchiveMaxBytes(n int64) ProviderOption {
 }
 
 // WithCoalesceWindow groups NotifyChanged calls that land within d of
-// each other into a single version bump + broadcast. Trailing-edge: the
+// each other into one broadcast, and one FS walk when any of them needs
+// a walk. Each call still bumps the version at once. Trailing-edge: the
 // timer resets on each call, so a sustained burst defers the flush
 // until the burst settles. Set to 0 (default) to disable coalescing —
 // every NotifyChanged call flushes immediately (subject to throttle).
 //
 // Within the window, paths are accumulated into a deduplicated set;
-// five NotifyChanged calls naming the same path produce one entry, one
-// version bump, and one broadcast. The set is reserved for the
+// five NotifyChanged calls naming the same path produce one entry and
+// one broadcast. The set is reserved for the
 // per-path dependency DAG that lands with #796 (sub-indexes) and #798
 // (pack cache); today it serves only as the dedup key.
 //
