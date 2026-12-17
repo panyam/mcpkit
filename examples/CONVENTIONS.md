@@ -177,8 +177,8 @@ unless explicitly asked.
   Noop with a log warning.
 - `auto` - probe the OTLP endpoint; if reachable, behave like
   `otlp`; if not, fall back to Noop **silently** (no warning). Right
-  pick for examples that may or may not have the local
-  `docker/observability/` stack running.
+  pick for examples that may or may not have the shared lgtm stack
+  (`make lgtm`) running.
 
 Canonical wiring inside `serve()`:
 
@@ -229,10 +229,11 @@ strip set), so they reach the stdlib `flag.Parse` naturally, with no
 `demokit.ValueFlag(...)` registration needed.
 
 When `--exporter=otlp` is selected and the endpoint is unreachable,
-SetupTelemetry logs a warning and falls back to Noop, so a dead
-`docker/observability/` stack never breaks `just demo`. Bring the
-stack up with `cd docker/observability && just up` before the OTLP
-path lights up in Grafana.
+SetupTelemetry logs a warning and falls back to Noop, so a stopped
+lgtm stack never breaks `just demo`. Run `make lgtm` from the repo
+root first. It starts goapplib's shared `grafana/otel-lgtm` container
+if needed and loads the dashboards, and then the OTLP path shows in
+Grafana at http://localhost:3000.
 
 `examples/otel/stdout/` is the deliberate exception: its
 `defaultExporter = "stdout"` because the example's whole purpose is
@@ -437,12 +438,12 @@ will never need one.
 
 When an example DOES need its own dashboard, the convention is:
 
-- Drop the JSON at `docker/observability/grafana/provisioning/dashboards/files/<example>/overview.json`.
+- Drop the JSON at `examples/lgtm/dashboards/<example>.json`.
+  `make lgtm` loads every file there into the Grafana folder `mcpkit`.
 - Set `"uid": "<example>"` so the dashboard is reachable at
   `/d/<example>` (Grafana-native stable URL).
-- Grafana's `foldersFromFilesStructure: true` provisioning option
-  auto-creates a folder named `<example>` in the UI from the
-  directory name.
+- Point metrics panels at datasource uid `prometheus`, and traces and
+  logs at `tempo` and `loki`. Those are the lgtm container's own.
 - Scope the `$service` variable to `<example>.*` so it covers the
   server (`<example>`) plus the walkthrough host (`<example>-host`).
 
@@ -451,8 +452,8 @@ tracked on issue 737, which fires when more than one example needs a
 specialized dashboard. Today, per-example dashboards are
 hand-checked-in copies (fine for 0-3 of them).
 
-See [`docker/observability/`](../docker/observability/README.md) for
-the LGTM stack the dashboards consume.
+`scripts/lgtm.sh` runs goapplib's shared stack (panyam/goapplib#340),
+and the dashboards load into it.
 
 #### Logs wiring (issue 668)
 

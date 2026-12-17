@@ -3,8 +3,8 @@ MCP      := $(ADDR)/mcp
 
 # SEP-414 P6 observability selector (issue 667). See examples/CONVENTIONS.md
 # § Telemetry wiring for the four-value matrix ("" = Noop / stdout / otlp /
-# auto). Pair `EXPORTER=otlp` or `EXPORTER=auto` with the docker/observability
-# LGTM stack to land spans in Tempo under service `kitchen-sink-events`.
+# auto). Pair `EXPORTER=otlp` or `EXPORTER=auto` with the shared lgtm stack
+# (`make lgtm`) to land spans in Tempo under service `kitchen-sink-events`.
 # Default is "" — zero overhead, no SDK pulled.
 EXPORTER ?=
 
@@ -16,7 +16,7 @@ help: ## Show this help.
 serve: ## Start the kitchen-sink server standalone. Pass EXPORTER=stdout|otlp|auto to opt into spans.
 	go run . --serve -addr :8080 --exporter=$(EXPORTER)
 
-serve-otlp: ## Start with EXPORTER=auto (probes docker/observability stack; silent Noop fallback if unreachable).
+serve-otlp: ## Start with EXPORTER=auto (probes the shared lgtm stack; silent Noop fallback if unreachable).
 	go run . --serve -addr :8080 --exporter=auto
 
 demo: ## Run the demokit walkthrough (interactive TUI). Server must be up via `make serve` in another terminal.

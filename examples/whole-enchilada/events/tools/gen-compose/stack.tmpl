@@ -54,7 +54,7 @@ volumes:
 networks:
   # No literal `name:`, so Compose namespaces this per project. That is what
   # keeps the stack from colliding with the shared `mcpkit` network that
-  # docker/backends and docker/observability fight over. compose.dev.yaml adds
+  # docker/backends and the lgtm container share. compose.dev.yaml adds
   # that shared network back when you need the collector.
   whole-enchilada:
     driver: bridge
@@ -192,7 +192,7 @@ services:
       # carry an `iss` the replicas will reject.
       OAUTH_ISSUER_BASE: ${OAUTH_ISSUER_BASE:-http://localhost:8180}
       # OTel telemetry. EXPORTER=auto means "best-effort OTLP with
-      # silent Noop fallback" — works whether docker/observability is
+      # silent Noop fallback" — works whether the lgtm stack is
       # up or not. To force OTLP and fail loudly when the collector
       # is missing, set EXPORTER=otlp in the host shell before
       # docker compose up.

@@ -182,12 +182,12 @@ A constellation of gotchas that bite together on the operator's first `make up`.
   default server now `proxy_pass`es to `http://event_server_pool`; the `*.whole_enchilada` aliases
   remain for the `make hosts-install` flow.
 - **Port 9090, not 8080** — apps/compat Playwright fixtures own 8080 and 3101. Stack ports: 9090
-  nginx (MCP/SSE), 8180 Keycloak, 3000 Grafana, 3100 Loki, 3200 Tempo, 4317/4318/8888 OTel
-  collector, 9009 Mimir.
-- **A shared `mcpkit` docker network bridges three compose files.** `docker/observability`,
-  `docker/backends`, and this stack each declare `networks: mcpkit: { name: mcpkit, driver:
-  bridge }`. The literal `name: mcpkit` with no project prefix is what makes cross-stack lookups
-  resolve. Whichever stack starts first creates it.
+  nginx (MCP/SSE), 8180 Keycloak, 3000 Grafana, 4317/4318 OTLP. The last two belong to goapplib's
+  shared lgtm container (`make obsup`).
+- **A shared `mcpkit` docker network bridges the stacks.** `docker/backends` and this stack each
+  declare `networks: mcpkit: { name: mcpkit, driver: bridge }`. `scripts/lgtm.sh network` joins
+  goapplib's lgtm container to it as `mcpkit-otel-collector`. The literal `name: mcpkit` with no
+  project prefix makes cross-stack lookups resolve. Whichever starts first creates it.
 - **`EXPORTER` in compose env does not reach `common.RegisterTelemetryFlags`.** The flag default is
   `""` (Noop). The compose `command:` **must** pass `--exporter=$EXPORTER` and
   `--otlp-endpoint=$OTEL_EXPORTER_OTLP_ENDPOINT` explicitly; setting only `environment:` does

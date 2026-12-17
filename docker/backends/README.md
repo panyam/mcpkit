@@ -1,6 +1,6 @@
 # backends/
 
-Shared backend services for mcpkit examples, covering identity, relational state, cache + pub/sub. Sibling to [`docker/observability/`](../observability/); same shape (own compose project, joined via the `mcpkit` bridge network), different role.
+Shared backend services for mcpkit examples, covering identity, relational state, cache + pub/sub. It runs as its own compose project, joined to the examples via the `mcpkit` bridge network.
 
 ## What runs
 
@@ -23,9 +23,9 @@ open http://localhost:8180          # Keycloak admin UI (admin/admin)
 cd docker/backends && just down     # tear it down
 ```
 
-Observability (Grafana / Tempo / OTel collector / Mimir) is a **separate**
-compose. Bring it up from [`docker/observability/`](../observability/) with its
-own `just up` / `make up`. Both join the shared `mcpkit` network.
+Observability is goapplib's shared lgtm container, **separate** from this
+compose. `make lgtm` at the repo root starts it, and `make -C examples lgtm-network`
+joins it to the shared `mcpkit` network.
 
 ## The agent stack — wiring agentchat / agent examples
 
@@ -40,7 +40,7 @@ With this stack up, point the agent knobs at it (all from the host, terminal-run
 | Sessions (RunStore) | `--session-store postgres://postgres:postgres@localhost:5432/agent` — or `redis://localhost:6379` |
 | Tool-result offloading | `--offload-threshold 4096` (blobs share `--session-store`'s backend) |
 | Semantic memory | `--memory --memory-embed-model <model>` + a postgres `--session-store` routes to the pgvector `SemanticMemoryStore` against the `agent` DB (set `--memory-embed-dim` to the model's width) |
-| Traces | `--exporter otlp --otlp-endpoint localhost:4317` (needs `docker/observability` up) |
+| Traces | `--exporter otlp --otlp-endpoint localhost:4317` (needs `make lgtm` first) |
 
 sqlite (`--session-store sqlite://path.db`) needs none of this, and the Postgres
 path is for the durable/multi-replica story and for exercising pgvector.
