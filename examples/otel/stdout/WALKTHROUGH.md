@@ -1,11 +1,11 @@
 # MCP SEP-414 — OpenTelemetry Trace Context Propagation
 
-Walks through SEP-414 in stdout-exporter mode (no external stack required). Both sides — server (`just serve`) and walkthrough (`just demo`) — print spans as pretty JSON on their respective terminals. The looping "Explore trace shapes" step lets you A/B four distinct tool calls; matching TraceIDs across the two terminals is the SEP-414 wire stitching client and server into a single distributed trace. Run with `EXPORTER=otlp` after `just -f docker/observability/justfile up` (from the repo root) to ship spans to Grafana instead.
+Walks through SEP-414 in stdout-exporter mode (no external stack required). Both sides — server (`just serve`) and walkthrough (`just demo`) — print spans as pretty JSON on their respective terminals. The looping "Explore trace shapes" step lets you A/B four distinct tool calls; matching TraceIDs across the two terminals is the SEP-414 wire stitching client and server into a single distributed trace. Run with `EXPORTER=otlp` after `make lgtm` (from the repo root) to ship spans to Grafana instead.
 
 ## What you'll learn
 
-- **Connect to the OTel-instrumented server** — `client.NewClient(...)` + `client.WithTracerProvider(...)` + `Connect()`. Each JSON-RPC dispatch emits a pair of spans — one on each side, stitched via `_meta.traceparent`. The initialize handshake produces the first pair before any tool call runs.
-- **Explore trace shapes** — Pick a tool from the menu. Each one produces a distinct trace shape on the stdout exporters:
+- **Connect to the OTel-instrumented server** - `client.NewClient(...)` + `client.WithTracerProvider(...)` + `Connect()`. Each JSON-RPC dispatch emits a pair of spans — one on each side, stitched via `_meta.traceparent`. The initialize handshake produces the first pair before any tool call runs.
+- **Explore trace shapes** - Pick a tool from the menu. Each one produces a distinct trace shape on the stdout exporters:
 
 ## Flow
 
@@ -34,7 +34,7 @@ Terminal 2:  just demo          # this walkthrough (--tui for the interactive TU
 
 Keep both terminals visible — the walkthrough surfaces what the *Host* sees on the wire (JSON-RPC results); the OpenTelemetry spans land on the *Server* terminal's stdout via the `stdouttrace` exporter. Match the TraceID across the two terminals to see the SEP-414 stitch.
 
-To send spans to a real backend instead, run with `EXPORTER=otlp` after `cd ../../../docker/observability && just up`.
+To send spans to a real backend instead, run with `EXPORTER=otlp` after `make -C ../../.. lgtm`.
 
 ### Wire format
 

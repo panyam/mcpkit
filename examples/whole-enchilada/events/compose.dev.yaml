@@ -13,7 +13,7 @@
 #   1. builds BOTH our images from your checkout instead of pulling them
 #      (event-server once, shared by every replica)
 #   2. publishes the database ports so you can psql / redis-cli from the host
-#   3. joins the shared `mcpkit` network so docker/observability is reachable
+#   3. joins the shared `mcpkit` network so the lgtm collector is reachable
 #
 # On (1): both event-server AND keycloak. The canonical stack references two
 # images we publish, and development must not depend on either having been
@@ -32,8 +32,8 @@
 # is a worse first five minutes than remembering an offset.
 #
 # On (3): declared with a literal `name: mcpkit` and no `external:`, exactly as
-# the retired docker-compose.yaml declared it. docker/observability and
-# docker/backends declare it the same way, and whichever stack starts first
+# the retired docker-compose.yaml declared it. docker/backends declares it the
+# same way, scripts/lgtm.sh creates it when missing, and whichever starts first
 # creates it — that is the documented arrangement in examples/NOTES.md, and it
 # is why `make up` prints "a network with name mcpkit exists but was not
 # created for project" when something else got there first. Harmless.
