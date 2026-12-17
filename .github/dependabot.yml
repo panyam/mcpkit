@@ -27,6 +27,10 @@ updates:
       - "/experimental/ext/rooms/ts"
     schedule:
       interval: weekly
+    # pnpm refuses versions less than a day old (minimumReleaseAge). A bump
+    # merged sooner breaks every JS step in CI until the versions age in (#1782).
+    cooldown:
+      default-days: 2
     open-pull-requests-limit: 5
     groups:
       npm-deps:
