@@ -462,12 +462,46 @@ func (p *Provider) NotifyChanged(paths ...string) error {
 // changes by polling skills/list and comparing the MetaKeyVersion
 // value in the result's _meta.
 //
+// # Rescan
+//
+// An event with ChangeActionCreated or ChangeActionDeleted, or one whose
+// path ends in SKILL.md, can change the set of skills or their
+// frontmatter, so NotifyChangedEvents walks the FS again first, as
+// Refresh does. A plain modify of any other file skips the walk, because
+// reads already go to the FS. A failed walk keeps the previous catalog;
+// the broadcast still goes out and the walk's error is returned.
+//
 // # Lifecycle
 //
 // Safe to call before RegisterWith (the broadcast is a no-op until a
 // server is bound) and from any goroutine. After Close(), version and
 // Indexer cache invalidation still fire but broadcasts are suppressed.
 func (p *Provider) NotifyChangedEvents(events ...PathChange) error {
+	var rerr error
+	if needsRescan(events) {
+		rerr = p.rescan()
+	}
+	return errors.Join(rerr, p.notifyChanged(events))
+}
+
+// needsRescan reports whether events can change which skills exist or
+// what their frontmatter says.
+func needsRescan(events []PathChange) bool {
+	for _, ev := range events {
+		switch {
+		case ev.Path == "":
+		case ev.Action == ChangeActionCreated, ev.Action == ChangeActionDeleted:
+			return true
+		case path.Base(ev.Path) == ManifestFilename:
+			return true
+		}
+	}
+	return false
+}
+
+// notifyChanged bumps the version, invalidates the Indexer and schedules
+// the broadcast; NotifyChangedEvents documents the semantics.
+func (p *Provider) notifyChanged(events []PathChange) error {
 	now := time.Now()
 
 	p.versionMu.Lock()
@@ -546,7 +580,7 @@ func (p *Provider) NotifyChangedEvents(events ...PathChange) error {
 // richer payload.
 func (p *Provider) Refresh() error {
 	rerr := p.rescan()
-	return errors.Join(rerr, p.NotifyChangedEvents())
+	return errors.Join(rerr, p.notifyChanged(nil))
 }
 
 // Close stops any pending broadcast timer, stops the fsnotify Detector

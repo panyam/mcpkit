@@ -246,3 +246,60 @@ func TestRefresh_ConcurrentWithReads(t *testing.T) {
 	close(stop)
 	wg.Wait()
 }
+
+func TestNotifyChangedEvents_RescansOnCreatedManifest(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill(t, dir, "a", "A")
+	p, _, c, _ := bootRescan(t, dir)
+
+	writeSkill(t, dir, "deploy", "D")
+	if err := p.NotifyChangedEvents(skills.PathChange{Path: "deploy/SKILL.md", Action: skills.ChangeActionCreated}); err != nil {
+		t.Fatalf("NotifyChangedEvents: %v", err)
+	}
+	want := []string{"skill://a/SKILL.md", "skill://deploy/SKILL.md"}
+	if got := resourceURIs(t, c); !slices.Equal(got, want) {
+		t.Errorf("resources/list = %v, want %v", got, want)
+	}
+}
+
+// A plain modify of a supporting file needs no walk: reads go to the FS.
+func TestNotifyChanged_ModifiedSupportingFileSkipsRescan(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill(t, dir, "a", "A", "notes.txt")
+	p, _, c, _ := bootRescan(t, dir)
+
+	writeSkill(t, dir, "deploy", "D")
+	if err := p.NotifyChanged("a/notes.txt"); err != nil {
+		t.Fatalf("NotifyChanged: %v", err)
+	}
+	want := []string{"skill://a/SKILL.md", "skill://a/notes.txt"}
+	if got := resourceURIs(t, c); !slices.Equal(got, want) {
+		t.Errorf("resources/list = %v, want %v (no rescan)", got, want)
+	}
+}
+
+func TestFSWatcher_AddedSkillBecomesListable(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill(t, dir, "a", "A")
+	cwc, _ := bootFSWatcherTest(t, dir)
+	sc := skills.NewClient(cwc.Client)
+
+	writeSkill(t, dir, "deploy", "D", "refs/r.md")
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, ok := skillDescriptions(t, sc)["skill://deploy/SKILL.md"]; ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("deploy never appeared in skills/list: %v", skillDescriptions(t, sc))
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	want := []string{"skill://a/SKILL.md", "skill://deploy/SKILL.md", "skill://deploy/refs/r.md"}
+	for time.Now().Before(deadline) && !slices.Equal(resourceURIs(t, cwc.Client), want) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if got := resourceURIs(t, cwc.Client); !slices.Equal(got, want) {
+		t.Errorf("resources/list = %v, want %v", got, want)
+	}
+}
