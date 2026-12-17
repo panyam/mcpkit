@@ -1,7 +1,7 @@
 # Shared backend services for mcpkit examples — Keycloak (identity),
 # Postgres (relational state), Redis (cache + pub/sub).
 #
-# Sibling to docker/observability/ in shape: own compose project, joined
+# Its own compose project, joined
 # to running examples via the shared `mcpkit` bridge network. Any
 # example that wants auth + persistence references these services by
 # their network aliases (`keycloak`, `postgres`, `redis`) on the
@@ -27,7 +27,7 @@
 
 networks:
   # `mcpkit` is the literal-name shared bridge so other compose stacks
-  # (examples/whole-enchilada/events/, docker/observability/, etc.)
+  # (examples/whole-enchilada/events/, the shared lgtm container, etc.)
   # resolve these container names without project prefixes. Whichever
   # stack starts first creates the network.
   mcpkit:

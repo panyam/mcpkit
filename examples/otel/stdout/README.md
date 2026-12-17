@@ -26,7 +26,7 @@ Two exporter modes:
   Match TraceID across the two terminals to see SEP-414 stitching.
 
 - **`--exporter=otlp`.** Both processes ship spans via OTLP gRPC to
-  the `docker/observability/` stack (default endpoint
+  goapplib's shared lgtm stack, started by `make lgtm` (default endpoint
   `localhost:4317`). Spans land in Grafana, indexed by `service.name`
   (`otel-stdout-demo` for the server, `otel-stdout-host` for the
   walkthrough). Each Explore-step iteration prints a pre-filtered
@@ -47,13 +47,13 @@ client→server stitch.
 ### OTLP mode (Grafana UI) — pass `EXPORTER=otlp`
 
 ```
-Terminal 1:  just -f ../../../docker/justfile up           # bring observability stack up
+Terminal 1:  make -C ../../.. lgtm                         # shared lgtm stack + dashboards
 Terminal 2:  just serve EXPORTER=otlp                      # server → OTLP collector
 Terminal 3:  just demo EXPORTER=otlp                       # walkthrough → OTLP collector
 Browser:     open http://localhost:3000                    # Grafana — anonymous Admin
 
-# When done:
-just -f ../../../docker/justfile down
+# When done (other apps may share it):
+make -C ../.. lgtm-down
 ```
 
 Each iteration of the Explore step prints a pre-filtered Grafana

@@ -80,7 +80,7 @@ It opens on the stateless wire, and a button switches to the older session wire.
 
 ## Prerequisites
 
-- Docker (for the backend + observability stacks).
+- Docker (for the backends stack and the shared lgtm stack).
 - A local chat model on an OpenAI-compatible endpoint (LM Studio / Ollama), or
   a cloud provider — `kitchen-sink.json` ships several models per provider
   (`openai-*`, `gemini-*`, `anthropic-*`; set the matching `*_API_KEY` env
@@ -98,7 +98,7 @@ It opens on the stateless wire, and a button switches to the older session wire.
 Three layers, brought up separately (backends → MCP servers → agent):
 
 ```bash
-just allup        # postgres+pgvector + observability stacks
+just allup        # postgres+pgvector + the shared lgtm stack
 just servers-up-bg # the four MCP servers, detached (independent of the chat)
 just check        # probe backends; prints how to fix whatever is down
 just run          # preflight, verify servers are up, launch agentchat (inline TUI)
@@ -165,7 +165,7 @@ Gemini). You can also swap chat models mid-session with `/provider`.
    pgvector, and injects the note — it survived the restart.
 5. **Approval.** Type `/approval ask` to require confirmation before tool calls,
    then trigger a tool and approve/deny it.
-6. **Traces.** With the observability stack up, open Grafana at
+6. **Traces.** With the lgtm stack up (`make lgtm`), open Grafana at
    http://localhost:3000 and find the trace for a turn (service `agentchat`).
 7. **Reasoning display.** `/provider local-thinker` switches to a local reasoning
    model (deepseek-r1 via LM Studio on :1234). Its inline `<think>…</think>` is

@@ -1,7 +1,7 @@
 # kitchen-sink — every agent feature wired at once.
 #
 # Quick start:
-#   just allup     # bring up postgres+pgvector and the observability stack
+#   just allup     # bring up postgres+pgvector and the shared lgtm stack
 #   just run       # preflight, boot the demo + skills + events servers, launch agentchat
 #   just alldown   # tear the stacks back down
 #
@@ -87,25 +87,24 @@ web:
 team:
     @CONFIG="{{justfile_directory()}}/kitchen-sink-team.json" MEMORY=0 UI=notebook bash run.sh
 
-# Bring up ALL stacks kitchen-sink can use (backends + observability).
+# Bring up ALL stacks kitchen-sink can use (backends + the shared lgtm stack).
 allup:
     cd ../../../docker/backends && just up
-    cd ../../../docker/observability && just up
+    bash ../../../scripts/lgtm.sh dashboards
     @echo ""
     @echo "  Stacks up. The embedder is external (LM Studio / Ollama) — see 'just check'."
 
-# Tear down ALL stacks brought up by allup.
+# Tear down the backends. The shared lgtm stack serves other apps too; `make -C ../.. lgtm-down` stops it.
 alldown:
-    cd ../../../docker/observability && just down
     cd ../../../docker/backends && just down
 
 # Bring up only the backends stack (postgres+pgvector, redis, keycloak).
 up:
     cd ../../../docker/backends && just up
 
-# Bring up only the observability stack (grafana/tempo/loki/otel-collector).
+# Bring up only the shared lgtm stack (Grafana, Tempo, Loki, Prometheus, collector) and load the dashboards.
 obs-up:
-    cd ../../../docker/observability && just up
+    bash ../../../scripts/lgtm.sh dashboards
 
 # Open a psql shell on the agent DB (inspect agent_runs / agent_memories).
 psql:

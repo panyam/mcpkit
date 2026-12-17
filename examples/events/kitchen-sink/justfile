@@ -10,7 +10,7 @@ help:
 serve:
 	go run . --serve -addr :8080 --exporter={{EXPORTER}}
 
-# Start with EXPORTER=auto (probes docker/observability stack; silent Noop fallback if unreachable).
+# Start with EXPORTER=auto (probes the shared lgtm stack; silent Noop fallback if unreachable).
 serve-otlp:
 	go run . --serve -addr :8080 --exporter=auto
 

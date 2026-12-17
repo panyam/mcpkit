@@ -23,8 +23,8 @@ require (
 	github.com/panyam/servicekit v0.2.10 // indirect
 	github.com/panyam/templar v0.1.7 // indirect
 	github.com/radovskyb/watcher v1.0.7 // indirect
-	golang.org/x/net v0.61.0 // indirect
-	golang.org/x/time v0.15.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/time v0.16.0 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

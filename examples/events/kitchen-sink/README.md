@@ -24,8 +24,8 @@ just serve
 # Print every span to stdout (teaching / debugging mode).
 EXPORTER=stdout just serve
 
-# Hand spans to the docker/observability LGTM stack.
-# Bring it up first: (cd ../../../docker/observability && docker compose up -d)
+# Hand spans to goapplib's shared lgtm stack.
+# Bring it up first: make -C ../../.. lgtm
 # Then either:
 just serve-otlp                          # equivalent to EXPORTER=auto — silent fallback if stack isn't up
 EXPORTER=otlp just serve                 # warns on dial failure

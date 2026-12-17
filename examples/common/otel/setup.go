@@ -28,7 +28,7 @@
 //	                     default). Teaching / demo mode.
 //	Exporter=="otlp"   → otlptracegrpc exporter (sync) to OTLPEndpoint
 //	                     (default localhost:4317, matches the
-//	                     docker/observability/ stack). Honors
+//	                     shared lgtm stack (`make lgtm`)). Honors
 //	                     OTEL_EXPORTER_OTLP_ENDPOINT as a fallback.
 //	Exporter=="auto"   → probe the OTLP endpoint; if reachable, behave
 //	                     like "otlp"; if not, silently fall back to
@@ -90,13 +90,13 @@ const (
 	// OTLP endpoint; if it answers, traces ship; if not, the helper
 	// silently returns Noop (no warning — the operator opted into
 	// maybe-on-maybe-off semantics). The right value for adopters
-	// who want telemetry when the local docker/observability/
+	// who want telemetry when the local shared lgtm
 	// stack happens to be up but don't want a missing stack to be
 	// noisy.
 	ExporterAuto = "auto"
 
 	// DefaultOTLPEndpoint matches the gRPC receiver port that the
-	// docker/observability/ stack exposes. The OTel Go SDK's own
+	// shared lgtm stack (`make lgtm`) exposes. The OTel Go SDK's own
 	// default endpoint convention is also :4317, so this is the
 	// lowest-friction default for both the local docker stack and
 	// any other OTLP receiver an operator may be running.
@@ -272,7 +272,7 @@ func SetupTelemetry(ctx context.Context, opts ...SetupOption) (core.TracerProvid
 
 	case ExporterOTLP:
 		if err := probeOTLPEndpoint(cfg.otlpEndpoint); err != nil {
-			log.Printf("commonotel.SetupTelemetry: OTLP endpoint %s unreachable (%v) — falling back to Noop. Bring up docker/observability/ to enable tracing, or set EXPORTER='' to silence this warning.", cfg.otlpEndpoint, err)
+			log.Printf("commonotel.SetupTelemetry: OTLP endpoint %s unreachable (%v) — falling back to Noop. Run `make lgtm` to start the shared stack and enable tracing, or set EXPORTER='' to silence this warning.", cfg.otlpEndpoint, err)
 			return core.NoopTracerProvider{}, noopShutdown, nil
 		}
 		exp, err := otlptracegrpc.New(ctx,

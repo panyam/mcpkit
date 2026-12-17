@@ -142,15 +142,14 @@ This is the operator-facing flow a real production admin would use; nothing in t
 
 ## Observability (traces in Grafana)
 
-Both the event-server and push-server emit OTel traces via SEP-414. Bring up the shared LGTM observability stack alongside the demo and the spans land in Grafana automatically:
+Both the event-server and push-server emit OTel traces via SEP-414. Bring up goapplib's shared lgtm stack alongside the demo and the spans land in Grafana automatically:
 
 ```bash
-# T1 — observability stack (Tempo + Loki + Mimir + Grafana + OTel Collector)
-just -f ../../../docker up           # ports: Grafana :3000, OTLP :4317
-
-# T2 — whole-enchilada demo (auto-attaches to the shared `mcpkit` docker
-# network when the collector is reachable)
+# T1 — whole-enchilada demo
 just up
+
+# T2 — shared lgtm stack: loads the dashboards, joins the `mcpkit` network
+just obsup                           # ports: Grafana :3000, OTLP :4317
 ```
 
 The compose template sets `EXPORTER=auto`, which means **best-effort OTLP with silent Noop fallback**. Translation: `just up` works whether the observability stack is up or not. When it IS up, traces land at `http://localhost:3000` → Explore → Tempo → search by service name `whole-enchilada-event-server` or `whole-enchilada-push-server`.

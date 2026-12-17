@@ -76,7 +76,7 @@ func main() {
 	// honors --exporter / EXPORTER env (auto | stdout | otlp | "").
 	// auto = best-effort OTLP with silent Noop fallback when the
 	// observability stack isn't reachable — keeps `just demo-up`
-	// working whether docker/observability is up or not.
+	// working whether the lgtm stack is up or not.
 	tp, shutdown, err := commonotel.SetupTelemetry(context.Background(),
 		commonotel.WithExporter(*tel.Exporter),
 		commonotel.WithOTLPEndpoint(*tel.OTLPEndpoint),

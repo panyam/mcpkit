@@ -26,7 +26,7 @@ STACK := 'events-stack.yaml'
 DEV_OVERLAY := 'compose.dev.yaml'
 COMPOSE := 'docker compose -f ' + STACK + ' -f ' + DEV_OVERLAY
 COMPOSE_PUBLIC := 'docker compose -f ' + STACK
-OBSERVABILITY_COMPOSE := '../../../docker/observability/docker-compose.yml'
+LGTM := 'bash ../../../scripts/lgtm.sh'
 HOSTS_NAMES := 'nginx.whole-enchilada event-server.whole-enchilada event-server-1.whole-enchilada event-server-2.whole-enchilada event-server-3.whole-enchilada'
 REPLICAS := env('REPLICAS', '1')
 NAME := env('NAME', 'discord.message')
@@ -107,13 +107,13 @@ build:
 unittest:
 	go -C event-server test ./... -count=1 -timeout 60s
 
-# Bring up the observability stack (grafana/loki/tempo/mimir/otel-collector). Optional.
+# Start the shared lgtm stack, load the mcpkit dashboards, and join it to the mcpkit network. Optional.
 obsup:
-	docker compose -f {{OBSERVABILITY_COMPOSE}} up -d --wait
+	@{{LGTM}} dashboards && {{LGTM}} network
 
-# Tear down the observability stack.
+# Stop the shared lgtm stack. Other apps' dashboards share it; its data stays in its volume.
 obsdown:
-	docker compose -f {{OBSERVABILITY_COMPOSE}} down
+	@{{LGTM}} down
 
 # Bring up the full dev stack (builds from your checkout, Keycloak + auth on). Pass BUILD=true to force a rebuild.
 # Fail fast naming the fix rather than letting Docker report a bare
@@ -137,7 +137,7 @@ test:
 
 # Clean slate (run ONCE before the demo): WIPE backend data, rebuild images, restart everything, open Keycloak + Grafana. Wiping the DB is deliberate — schema changes ship "fresh deploys only" (no migrations), so a stale volume can crash event-server on AutoMigrate.
 predemo: gen-compose
-	@COMPOSE="{{COMPOSE}}" OBSERVABILITY_COMPOSE={{OBSERVABILITY_COMPOSE}} AUTH_INTROSPECTION_URLS="{{AUTH_INTROSPECTION_URLS}}" bash predemo.sh
+	@COMPOSE="{{COMPOSE}}" LGTM="{{LGTM}}" AUTH_INTROSPECTION_URLS="{{AUTH_INTROSPECTION_URLS}}" bash predemo.sh
 
 # Run the walkthrough interactively against the running stack.
 demo:

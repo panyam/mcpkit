@@ -7,7 +7,7 @@
 //     stitching.
 //
 //   - --exporter=otlp — spans ship via OTLP gRPC (default endpoint
-//     localhost:4317) to the docker/observability/ stack. Open
+//     localhost:4317) to the shared lgtm stack (`make lgtm`). Open
 //     http://localhost:3000 and search by service name otel-stdout-demo
 //     (server) / otel-stdout-host (client walkthrough) to see the
 //     stitched trace in Grafana.
@@ -20,7 +20,7 @@
 //	Terminal 1:  just serve EXPORTER=otlp         # OTLP → stack
 //	Terminal 2:  just demo EXPORTER=otlp          # OTLP → stack
 //
-// `cd ../../../docker/observability && just up` brings the stack up before either
+// `make -C ../../.. lgtm` brings the stack up before either
 // EXPORTER=otlp invocation.
 //
 // The server is a real MCP server: any host (VS Code, Claude Desktop,
@@ -104,7 +104,7 @@ func serve() {
 	// slog records ship to OTLP alongside the trace pipeline. The
 	// bridge stamps trace_id + span_id on every record automatically
 	// when the handler logs via slog.*Context — Grafana's Loki
-	// datasource (docker/observability/grafana/) renders those as
+	// datasource in the lgtm stack renders those as
 	// clickable pivots back to Tempo.
 	logsLogger, logsShutdown, err := commonotel.SetupLogs(context.Background(),
 		commonotel.WithExporter(*exporter),

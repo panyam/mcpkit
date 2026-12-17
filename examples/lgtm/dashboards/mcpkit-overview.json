@@ -25,7 +25,7 @@
         "type": "query",
         "datasource": {
           "type": "prometheus",
-          "uid": "mimir"
+          "uid": "prometheus"
         },
         "label": "Service",
         "query": "label_values(mcp_tool_calls_total, service_name)",
@@ -44,7 +44,7 @@
         "type": "query",
         "datasource": {
           "type": "prometheus",
-          "uid": "mimir"
+          "uid": "prometheus"
         },
         "label": "Tool",
         "query": "label_values(mcp_tool_calls_total{service_name=~\"$service\"}, tool)",
@@ -74,13 +74,13 @@
       "title": "Errors / min",
       "description": "JSON-RPC error rate. Tool-level isError results are NOT counted — those are successful JSON-RPC responses per spec. Green at 0, yellow when any error fires, red on sustained failure.",
       "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
           "expr": "60 * sum(rate(mcp_jsonrpc_errors_total{service_name=~\"$service\"}[5m]))",
           "legendFormat": "errors/min",
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "fieldConfig": {
@@ -114,13 +114,13 @@
       "title": "Active sessions",
       "description": "Current count of live streamable HTTP sessions. Stateless wire has no sessions, so a stateless-only example flatlines at 0 (correct).",
       "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
           "expr": "sum(mcp_sessions_active{service_name=~\"$service\"})",
           "legendFormat": "active",
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "fieldConfig": {
@@ -154,13 +154,13 @@
       "title": "Calls / min",
       "description": "tools/call dispatch rate over the last 5m. Sparkline shows the trend in the current dashboard window.",
       "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
           "expr": "60 * sum(rate(mcp_tool_calls_total{service_name=~\"$service\",tool=~\"$tool\"}[5m]))",
           "legendFormat": "calls/min",
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "fieldConfig": {
@@ -186,13 +186,13 @@
       "title": "p95 latency",
       "description": "95th-percentile tool execution time, across all tools (or pinned to $tool). Yellow at 250ms, red at 1s — tune to your SLO.",
       "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
           "expr": "histogram_quantile(0.95, sum(rate(mcp_tool_duration_milliseconds_bucket{service_name=~\"$service\",tool=~\"$tool\"}[5m])) by (le))",
           "legendFormat": "p95",
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "fieldConfig": {
@@ -233,7 +233,7 @@
       "title": "Tools — calls, p95, error rate",
       "description": "Top tools by call rate. Operator scans one row to see the dominant tool, whether it's the slow one, and whether it's the source of errors.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 7 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
@@ -241,7 +241,7 @@
           "legendFormat": "{{tool}}",
           "format": "table",
           "instant": true,
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         },
         {
           "refId": "B",
@@ -249,7 +249,7 @@
           "legendFormat": "{{tool}}",
           "format": "table",
           "instant": true,
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "transformations": [
@@ -286,13 +286,13 @@
       "title": "Tool call rate, by tool (stacked)",
       "description": "Per-tool dispatch rate over time. Stack shows total throughput; individual bands show workload mix shifts.",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 7 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
           "expr": "sum(rate(mcp_tool_calls_total{service_name=~\"$service\",tool=~\"$tool\"}[1m])) by (tool)",
           "legendFormat": "{{tool}}",
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "fieldConfig": {
@@ -329,28 +329,28 @@
       "title": "Tool duration p50 / p95 / p99 (exemplars on)",
       "description": "Latency percentile bands across all tools (or pinned to $tool). The exemplar dots are clickable — they jump to the matching trace in Tempo, closing the metric → trace loop.",
       "gridPos": { "h": 9, "w": 12, "x": 0, "y": 16 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
           "expr": "histogram_quantile(0.50, sum(rate(mcp_tool_duration_milliseconds_bucket{service_name=~\"$service\",tool=~\"$tool\"}[5m])) by (le))",
           "legendFormat": "p50",
           "exemplar": true,
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         },
         {
           "refId": "B",
           "expr": "histogram_quantile(0.95, sum(rate(mcp_tool_duration_milliseconds_bucket{service_name=~\"$service\",tool=~\"$tool\"}[5m])) by (le))",
           "legendFormat": "p95",
           "exemplar": true,
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         },
         {
           "refId": "C",
           "expr": "histogram_quantile(0.99, sum(rate(mcp_tool_duration_milliseconds_bucket{service_name=~\"$service\",tool=~\"$tool\"}[5m])) by (le))",
           "legendFormat": "p99",
           "exemplar": true,
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "fieldConfig": {
@@ -379,13 +379,13 @@
       "title": "p95 by tool — which tool moves the needle",
       "description": "Per-tool p95. Splits the global p95 above so the operator sees which tool is dragging the percentile up.",
       "gridPos": { "h": 9, "w": 12, "x": 12, "y": 16 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
           "expr": "histogram_quantile(0.95, sum(rate(mcp_tool_duration_milliseconds_bucket{service_name=~\"$service\",tool=~\"$tool\"}[5m])) by (le, tool))",
           "legendFormat": "{{tool}}",
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "fieldConfig": {
@@ -421,13 +421,13 @@
       "title": "Errors by JSON-RPC code (stacked)",
       "description": "-32601 method-not-found, -32602 invalid-params, -32603 internal-error (mcpkit maps transport-level errors here), -32000..-32099 server-defined.",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 26 },
-      "datasource": { "type": "prometheus", "uid": "mimir" },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
       "targets": [
         {
           "refId": "A",
           "expr": "sum(rate(mcp_jsonrpc_errors_total{service_name=~\"$service\"}[1m])) by (code)",
           "legendFormat": "{{code}}",
-          "datasource": { "type": "prometheus", "uid": "mimir" }
+          "datasource": { "type": "prometheus", "uid": "prometheus" }
         }
       ],
       "fieldConfig": {

@@ -3,7 +3,7 @@ package otel
 // SetupLogs is the logs sibling of SetupTelemetry — wires the
 // otelslog bridge into an OTel LoggerProvider so handlers that log
 // via slog.*Context(ctx, ...) ship trace-correlated records to the
-// configured collector (then to Loki via the docker/observability/
+// configured collector (then to Loki via the shared lgtm
 // stack). See setup.go for the shared decision matrix.
 //
 // Issue 668 (logs half — no library seam needed; stdlib slog is the
@@ -48,7 +48,7 @@ const LoggerInstrumentationName = "github.com/panyam/mcpkit/server"
 //	Exporter=="otlp"   → otlploggrpc exporter → sdklog.LoggerProvider
 //	                     + otelslog bridge. Dial-failure logs a
 //	                     warning and falls back to slog.Default() so
-//	                     a dead docker/observability/ stack never
+//	                     a dead shared lgtm stack (`make lgtm`) never
 //	                     breaks `just demo`.
 //	Exporter=="auto"   → same as "otlp" but silent on dial-failure
 //	                     (the operator explicitly opted into
@@ -60,7 +60,7 @@ const LoggerInstrumentationName = "github.com/panyam/mcpkit/server"
 // record — but ONLY when handlers log via slog.*Context(ctx, ...).
 // Handlers that call slog.Info(...) without ctx lose the pivot.
 // Grafana's Loki datasource (auto-provisioned with a `traceID`
-// derived field per docker/observability/grafana/) renders the
+// derived field per the lgtm stack's Tempo datasource) renders the
 // correlation as a clickable link back to Tempo.
 //
 // Resource: stdout/otlp/auto modes attach the resolved Resource
@@ -102,7 +102,7 @@ func SetupLogs(ctx context.Context, opts ...SetupOption) (*slog.Logger, Shutdown
 
 	case ExporterOTLP:
 		if err := probeOTLPEndpoint(cfg.otlpEndpoint); err != nil {
-			log.Printf("commonotel.SetupLogs: OTLP endpoint %s unreachable (%v) — falling back to slog.Default. Bring up docker/observability/ to enable trace-correlated logs, or set EXPORTER='' to silence this warning.", cfg.otlpEndpoint, err)
+			log.Printf("commonotel.SetupLogs: OTLP endpoint %s unreachable (%v) — falling back to slog.Default. Run `make lgtm` to start the shared stack and enable trace-correlated logs, or set EXPORTER='' to silence this warning.", cfg.otlpEndpoint, err)
 			return slog.Default(), noopShutdown, nil
 		}
 		exp, err := otlploggrpc.New(ctx,

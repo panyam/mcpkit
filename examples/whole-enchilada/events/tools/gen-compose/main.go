@@ -14,9 +14,9 @@
 // production-shape HTTPSource pattern but is not part of the default
 // compose.
 //
-// Shared backends (keycloak, postgres, redis) and the observability
-// stack (grafana, loki, tempo, mimir, otel-collector) live in sibling
-// composes under docker/ and are reached by bare container names on
+// Shared backends (keycloak, postgres, redis) live in a sibling
+// compose under docker/, and goapplib's lgtm container joins as
+// mcpkit-otel-collector. Both are reached by bare container names on
 // the shared `mcpkit` network — they don't get `.whole-enchilada`
 // aliases.
 package main

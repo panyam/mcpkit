@@ -150,7 +150,7 @@ func runDemo() {
 			fmt.Sprintf("- **Client-side spans** (this walkthrough): %s", tempoExploreURL(hostServiceName)),
 			fmt.Sprintf("- **Server-side spans**: %s", tempoExploreURL(serverServiceName)),
 			"",
-			"Click any trace row in either view to see the full span tree, then use the \"View linked logs\" / \"View linked metrics\" buttons in the trace UI to follow the data into Loki / Mimir when those lanes light up (currently idle).",
+			"Click any trace row in either view to see the full span tree, then use the \"View linked logs\" / \"View linked metrics\" buttons in the trace UI to follow the data into Loki / Prometheus when those lanes light up (currently idle).",
 		)
 	}
 
@@ -167,9 +167,9 @@ func runDemo() {
 // reader doesn't see references to the WRONG mode's setup.
 func buildDescription(otlpMode bool) string {
 	if otlpMode {
-		return "Walks through SEP-414 against the LGTM observability stack at `docker/observability/`. Both sides — server (`just serve EXPORTER=otlp`) and walkthrough (`just demo EXPORTER=otlp`) — ship spans via OTLP gRPC to the OTel Collector, which fans them out to Tempo. Grafana renders the stitched client→server trace under one TraceID per `tools/call`. Each step prints a pre-filtered Grafana Explore deep link so you can drill straight into Tempo. The looping \"Explore trace shapes\" step lets you A/B four distinct tools and compare their span shapes in Grafana."
+		return "Walks through SEP-414 against goapplib's shared lgtm stack (`make lgtm`). Both sides — server (`just serve EXPORTER=otlp`) and walkthrough (`just demo EXPORTER=otlp`) — ship spans via OTLP gRPC to the OTel Collector, which fans them out to Tempo. Grafana renders the stitched client→server trace under one TraceID per `tools/call`. Each step prints a pre-filtered Grafana Explore deep link so you can drill straight into Tempo. The looping \"Explore trace shapes\" step lets you A/B four distinct tools and compare their span shapes in Grafana."
 	}
-	return "Walks through SEP-414 in stdout-exporter mode (no external stack required). Both sides — server (`just serve`) and walkthrough (`just demo`) — print spans as pretty JSON on their respective terminals. The looping \"Explore trace shapes\" step lets you A/B four distinct tool calls; matching TraceIDs across the two terminals is the SEP-414 wire stitching client and server into a single distributed trace. Run with `EXPORTER=otlp` after `just -f docker/observability/justfile up` (from the repo root) to ship spans to Grafana instead."
+	return "Walks through SEP-414 in stdout-exporter mode (no external stack required). Both sides — server (`just serve`) and walkthrough (`just demo`) — print spans as pretty JSON on their respective terminals. The looping \"Explore trace shapes\" step lets you A/B four distinct tool calls; matching TraceIDs across the two terminals is the SEP-414 wire stitching client and server into a single distributed trace. Run with `EXPORTER=otlp` after `make lgtm` (from the repo root) to ship spans to Grafana instead."
 }
 
 // buildSetupLines returns the markdown lines for the Setup section,
@@ -179,10 +179,10 @@ func buildDescription(otlpMode bool) string {
 func buildSetupLines(otlpMode bool) []string {
 	if otlpMode {
 		return []string{
-			"Bring up the LGTM observability stack and start the OTel-instrumented server:",
+			"Bring up the shared lgtm stack and start the OTel-instrumented server:",
 			"",
 			"```",
-			"Terminal 1:  cd ../../../docker/observability && just up   # Tempo + Loki + Mimir + Grafana + OTel Collector",
+			"Terminal 1:  make -C ../../.. lgtm                # shared Grafana, Tempo, Loki, Prometheus and collector",
 			"Terminal 2:  just serve EXPORTER=otlp             # MCP server, exports OTLP",
 			"Terminal 3:  just demo EXPORTER=otlp              # this walkthrough, exports OTLP",
 			"```",
@@ -206,7 +206,7 @@ func buildSetupLines(otlpMode bool) []string {
 		"",
 		"Keep both terminals visible — the walkthrough surfaces what the *Host* sees on the wire (JSON-RPC results); the OpenTelemetry spans land on the *Server* terminal's stdout via the `stdouttrace` exporter. Match the TraceID across the two terminals to see the SEP-414 stitch.",
 		"",
-		"To send spans to a real backend instead, run with `EXPORTER=otlp` after `cd ../../../docker/observability && just up`.",
+		"To send spans to a real backend instead, run with `EXPORTER=otlp` after `make -C ../../.. lgtm`.",
 	}
 }
 
