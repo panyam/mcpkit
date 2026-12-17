@@ -28,6 +28,7 @@ make tag-push V=vX.Y.Z / make release-publish V=vX.Y.Z   # RELEASING.md
 |---------|------|
 | `core/`, `server/`, `client/` | each has `README.md` and `CONSTRAINTS.md`; `server/NOTES.md` |
 | `ext/auth/`, `ext/tasks/`, `ext/skills/`, `ext/ui/`, `ext/otel/` (separate go.mods) | `ext/auth/docs/DESIGN.md`, `ext/tasks/README.md`, `ext/skills/NOTES.md`, `docs/APPS_*.md` + `ext/ui/NOTES.md`, `ext/otel/README.md` |
+| `ext/protomcp/` | `README.md`. Adapter for protokit's `protoc-gen-mcp`, which replaces `experimental/ext/protogen` (panyam/protokit#37) |
 | `experimental/ext/events/` (+ `clients/go/bridge`) | `README.md`, `NOTES.md`, `DEPLOYMENT.md` |
 | `experimental/ext/agents/` | `README.md`, `NOTES.md` |
 | `experimental/ext/rooms/` (+ `massrelay/`, `ts/`), `experimental/integrations/roomsevents/` | each has `README.md` and `NOTES.md`; page wire in `rooms/WIRE.md` |
