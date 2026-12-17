@@ -15,7 +15,7 @@ export RUNNER := make
 export SUB_MODS_TO_TAG SUB_MODS_ALL REPORT_DIR
 
 SUB_MODS_TO_TAG := \
-	ext/auth ext/otel ext/ui ext/tasks ext/skills \
+	ext/auth ext/otel ext/ui ext/tasks ext/skills ext/protomcp \
 	stores/redis \
 	experimental/ext/agents experimental/ext/agents/clients/go \
 	experimental/ext/groups \
