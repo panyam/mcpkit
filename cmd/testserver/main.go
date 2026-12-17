@@ -109,6 +109,7 @@ func main() {
 	registerConformancePrompts(srv)
 	registerConformanceApps(srv)
 	registerInputRequiredResultFixtures(srv)
+	registerStatelessDiagnosticTools(srv)
 
 	// Self-test mode: creates an in-process client with LoggingTransport,
 	// lists tools via auto-pagination iterator, and calls each one.
