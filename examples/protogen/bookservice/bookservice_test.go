@@ -114,11 +114,14 @@ func TestListTools(t *testing.T) {
 	tools, err := c.ListTools(t.Context())
 	require.NoError(t, err)
 
-	var names []string
-	for _, t := range tools {
-		names = append(names, t.Name)
+	byName := map[string]core.ToolDef{}
+	for _, tool := range tools {
+		byName[tool.Name] = tool
 	}
-	assert.Contains(t, names, "books_search")
+	require.Contains(t, byName, "books_search")
+	// structured_output: true declares the response message as outputSchema.
+	assert.NotNil(t, byName["books_search"].OutputSchema)
+	assert.Nil(t, byName["books_review"].OutputSchema)
 }
 
 // TestListResources verifies all registered resources appear in resources/list
@@ -140,12 +143,15 @@ func TestListResources(t *testing.T) {
 	var templResult core.ResourceTemplatesListResult
 	require.NoError(t, result.Unmarshal(&templResult))
 
-	var templateURIs []string
+	descriptions := map[string]string{}
 	for _, t := range templResult.ResourceTemplates {
-		templateURIs = append(templateURIs, t.URITemplate)
+		descriptions[t.URITemplate] = t.Description
 	}
-	assert.Contains(t, templateURIs, "book://{book_id}")
-	assert.Contains(t, templateURIs, "author://{author_id}/books")
+	assert.Contains(t, descriptions, "book://{book_id}")
+	assert.Contains(t, descriptions, "author://{author_id}/books")
+	// A template takes its mcp_resource description, or else the method comment.
+	assert.Equal(t, "A book in the catalog", descriptions["book://{book_id}"])
+	assert.Equal(t, "GetAuthorBooks lists all books by an author.", descriptions["author://{author_id}/books"])
 }
 
 // TestCompletion verifies that completion/complete works end-to-end for
