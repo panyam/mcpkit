@@ -35,7 +35,9 @@ Defaults, resolved relative to `conformance/justfile`:
 | `MCPCONFORMANCE_EVENTS_CLIENT_PATH` | `../conf-events-client` (fork `feat/events-client-conformance`, upstream PR 541, a worktree of `../conf-events`) |
 
 Override per invocation when a SEP splits to its own branch awaiting upstream approval. Each target
-fail-fasts with a remediation message if its path is missing.
+fail-fasts with a remediation message if its path is missing. The root `Makefile` runs
+`make -C conformance`, so a relative override on the `make` line resolves from `conformance/`, not
+the repo root. Pass an absolute path.
 
 `MCPCONFORMANCE_BASE_PATH` must stay on upstream, because the audit reads the canonical scenario set and
 fork drift would defeat its purpose.
@@ -330,6 +332,10 @@ visible output was the hook's green summary. Push over HTTPS instead. HTTPS open
 after the hook, and `gh`'s credential helper answers without a prompt:
 `git -c credential.helper='!gh auth git-credential' push https://github.com/<fork>.git <local>:<branch>`.
 Either way, confirm with `git ls-remote origin <branch>` rather than trusting the exit status.
+In a backgrounded shell the same failure shows as exit 141 after the hook's summary (2026-12-17).
+When the hook has just passed on that commit, `LEFTHOOK=0` skips the rerun. An `npm ci` in a scratch
+worktree of the fork reinstalls the shared hook pointing at that worktree, so run
+`npx lefthook install` from `../conf-events` afterwards.
 
 **`modelcontextprotocol/conformance` dismisses stale reviews on push.** A commit landed after an
 approval flips that review to `DISMISSED` and `reviewDecision` back to `REVIEW_REQUIRED`. This cost
@@ -491,6 +497,12 @@ built. Three consequences worth knowing before touching any of it:
   pinned file. Table rows fail that test by design, because they quote cells joined by a
   colon. So diff the failures between the old pin and the new one, rather than reading the
   raw count.
+  Re-pinned to the ext-events Beta page at `537c03d0` on 2026-12-17 (#1735, #1736), after
+  SEP-3415 went Final and ext-events#24 made that page normative. No events docs site exists, so
+  the urls pin the GitHub blob, whose rendered headings carry the anchors. Rows quoting Appendix A
+  link to the Final SEP at `bbc31f8d`. That run's script split table rows on unescaped pipes and
+  joined the cells as `a b: c`, and set each url from the heading above the row's text, so every
+  row located. Five rows changed wording, and the heartbeat and `Mcp-Param` rows came in.
 - **`new-sep` does not apply cleanly.** It expects a PR in
   `modelcontextprotocol/modelcontextprotocol` touching `docs/specification/draft/*.mdx`, and
   `specPathToUrl` hard-requires that prefix, so `--spec-path` fails too. Scaffold with `--spec-url`.
@@ -811,6 +823,11 @@ regenerate them directly rather than re-running the umbrella:
 make refresh-conformance                      # CONFORMANCE.md + badge.json
 make -C conformance testconf-upstream-audit   # UPSTREAM_AUDIT.md
 ```
+
+**`refresh-conformance` reads whatever `../conf-upstream-main` has checked out.** Another session
+may have it on a branch, and then every upstream link in `CONFORMANCE.md` moves to that commit. The
+header comment names the commit the committed file came from. Point `MCPCONFORMANCE_BASE_PATH` at a
+detached worktree of that commit (with `npm ci` in it), and the diff covers only your own rows.
 
 `check-conformance-stale` compares the **working tree to HEAD**, so it stays red until the
 regenerated files are committed. Expected, not a failure.
