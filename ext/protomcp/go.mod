@@ -4,7 +4,7 @@ go 1.26.11
 
 require (
 	github.com/panyam/mcpkit v0.8.30
-	github.com/panyam/protokit/mcp v0.5.0
+	github.com/panyam/protokit/mcp v0.5.1
 	github.com/stretchr/testify v1.12.1
 )
 
@@ -15,7 +15,7 @@ require (
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
-	github.com/panyam/protokit v0.5.0 // indirect
+	github.com/panyam/protokit v0.5.1 // indirect
 	github.com/panyam/servicekit v0.2.10 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
