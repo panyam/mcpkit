@@ -311,3 +311,35 @@ func buildEventDef() events.EventDef {
 		},
 	}
 }
+
+// RegionNoticeData is the payload of the region.notice event type, which
+// exists only under --conformance-events.
+type RegionNoticeData struct {
+	Region string `json:"region"`
+	Text   string `json:"text"`
+}
+
+// regionEventDef declares a type whose region argument carries
+// x-mcp-header, so every named request for it needs a matching
+// Mcp-Param-Region header (SEP-3415 § Custom headers from subscription
+// arguments). Without one the suite's sep-3415-mcp-param-* rows report
+// untestable. Like build.finished it has no feeder.
+func regionEventDef() events.EventDef {
+	return events.EventDef{
+		Name:        "region.notice",
+		Description: "Conformance fixture: a type that mirrors its region argument into an Mcp-Param-Region header.",
+		Delivery:    []string{"poll", "push", "webhook"},
+		Meta:        map[string]any{"category": "conformance"},
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"region": map[string]any{
+					"type":         "string",
+					"description":  "Deliver only notices for this region.",
+					"x-mcp-header": "Region",
+				},
+			},
+			"additionalProperties": false,
+		},
+	}
+}

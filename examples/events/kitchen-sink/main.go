@@ -273,7 +273,8 @@ func buildServerWith(addr string, tp core.TracerProvider, conformanceEvents bool
 	if conformanceEvents {
 		buildSrc, _ = events.NewYieldingSource[BuildFinishedData](buildEventDef(), events.WithMaxSize(eventStoreCap))
 		digestSrc, _ := events.NewYieldingSource[DigestReadyData](digestEventDef(), events.WithMaxSize(eventStoreCap))
-		sources = append(sources, buildSrc, digestSrc)
+		regionSrc, _ := events.NewYieldingSource[RegionNoticeData](regionEventDef(), events.WithMaxSize(eventStoreCap))
+		sources = append(sources, buildSrc, digestSrc, regionSrc)
 	}
 
 	eventsRegistry := events.Register(events.Config{
