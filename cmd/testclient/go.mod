@@ -4,6 +4,7 @@ go 1.26.11
 
 require (
 	github.com/panyam/mcpkit v0.8.31
+	github.com/panyam/mcpkit/experimental/ext/groups v0.8.31
 	github.com/panyam/mcpkit/ext/auth v0.8.31
 	github.com/panyam/oneauth v0.4.1
 )
@@ -47,3 +48,5 @@ replace github.com/panyam/mcpkit => ../..
 replace github.com/panyam/mcpkit/ext/auth => ../../ext/auth
 
 replace github.com/panyam/mcpkit/ext/skills => ../../ext/skills
+
+replace github.com/panyam/mcpkit/experimental/ext/groups => ../../experimental/ext/groups
