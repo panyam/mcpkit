@@ -36,9 +36,10 @@ type BookServiceMCPServer interface {
 func RegisterBookServiceMCP(srv runtime.Server, impl BookServiceMCPServer) error {
 	return runtime.AddTools(srv,
 		runtime.Tool{
-			Name:        "books_search",
-			Description: "Search the book catalog",
-			InputSchema: json.RawMessage(`{"properties":{"genre":{"type":"string"},"max_results":{"type":"integer"},"query":{"type":"string"}},"required":["query","max_results","genre"],"type":"object"}`),
+			Name:         "books_search",
+			Description:  "Search the book catalog",
+			InputSchema:  json.RawMessage(`{"properties":{"genre":{"type":"string"},"max_results":{"type":"integer"},"query":{"type":"string"}},"type":"object"}`),
+			OutputSchema: json.RawMessage(`{"properties":{"results":{"items":{"properties":{"author":{"type":"string"},"genre":{"type":"string"},"id":{"type":"string"},"rating":{"type":"number"},"synopsis":{"type":"string"},"title":{"type":"string"},"year":{"type":"integer"}},"type":"object"},"type":"array"},"total":{"type":"integer"}},"type":"object"}`),
 			Handler: func(ctx context.Context, args json.RawMessage) (runtime.ToolResult, error) {
 				var in SearchBooksRequest
 				if err := runtime.BindProto(args, &in); err != nil {
@@ -54,7 +55,7 @@ func RegisterBookServiceMCP(srv runtime.Server, impl BookServiceMCPServer) error
 		runtime.Tool{
 			Name:        "books_review",
 			Description: "Generate an AI review of a book, with user approval",
-			InputSchema: json.RawMessage(`{"properties":{"book_id":{"type":"string"}},"required":["book_id"],"type":"object"}`),
+			InputSchema: json.RawMessage(`{"properties":{"book_id":{"type":"string"}},"type":"object"}`),
 			Handler: func(ctx context.Context, args json.RawMessage) (runtime.ToolResult, error) {
 				var in ReviewBookRequest
 				if err := runtime.BindProto(args, &in); err != nil {
@@ -81,6 +82,7 @@ func RegisterBookServiceMCPResources(srv runtime.Server, impl BookServiceMCPReso
 	if err := srv.AddResourceTemplate(runtime.ResourceTemplate{
 		URITemplate: "book://{book_id}",
 		Name:        "Book",
+		Description: "A book in the catalog",
 		MimeType:    "application/json",
 		Handler: func(ctx context.Context, uri string, params map[string]string) (runtime.ResourceResult, error) {
 			var in GetBookRequest
@@ -99,6 +101,7 @@ func RegisterBookServiceMCPResources(srv runtime.Server, impl BookServiceMCPReso
 	if err := srv.AddResourceTemplate(runtime.ResourceTemplate{
 		URITemplate: "author://{author_id}/books",
 		Name:        "Author Books",
+		Description: "GetAuthorBooks lists all books by an author.",
 		MimeType:    "application/json",
 		Handler: func(ctx context.Context, uri string, params map[string]string) (runtime.ResourceResult, error) {
 			var in GetAuthorBooksRequest
@@ -205,7 +208,7 @@ func RegisterBookServiceMCPCompletions(srv runtime.Server, completer BookService
 func ElicitReviewApproval(ctx context.Context, message string) (*ReviewApproval, string, error) {
 	result, err := runtime.Elicit(ctx, runtime.ElicitRequest{
 		Message:         message,
-		RequestedSchema: json.RawMessage(`{"properties":{"approved":{"type":"boolean"},"notes":{"type":"string"}},"required":["approved"],"type":"object"}`),
+		RequestedSchema: json.RawMessage(`{"properties":{"approved":{"type":"boolean"},"notes":{"type":"string"}},"type":"object"}`),
 	})
 	if err != nil {
 		return nil, "", err
