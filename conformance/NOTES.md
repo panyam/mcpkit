@@ -863,3 +863,17 @@ runs:
 
     STREAMABLE=1 PORT=18096 go run ./cmd/testserver &
     SERVER_URL=http://localhost:18096/mcp make testconf-elicitation
+
+## npm conformance pin
+
+`scripts/ci.sh`, `scripts/conformance-test.sh` and `scripts/conformance-auth-test.sh` run
+`npx -y $CONF_PKG`. `MCP_CONFORMANCE_VERSION` overrides the version. Unpinned, a release published
+mid-afternoon broke every CI run that evening (0.2.0, #1797).
+
+To bump it, run the new version against `cmd/testserver` with `--expected-failures
+conformance/baseline.yml` before changing the default. Two things 0.2.0 brought:
+
+- A SHOULD that warns now counts as an unexpected failure. The summary line still says the
+  scenario passed, so read the "Unexpected failures" list, not the ✓ marks.
+- Some checks call diagnostic tools by name. A missing tool grades "not testable", and that
+  counts as a failure. `cmd/testserver/conformance_stateless.go` holds the SEP-2575 ones.

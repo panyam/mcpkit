@@ -12,7 +12,7 @@ Maintained by /checkpoint: one thread per branch, pruned when the branch merges.
 - Mission #1580 (host_completion): 7/8. Only #1576 (A2A client) is left, and it's `waiting`.
 - Events conformance PRs 521 and 541 (upstream) are open and out of draft.
 - `origin/deps/sweep-2026-11` holds one minor-sweep commit on top of v0.8.15, with no PR. Open a PR for it, or redo the sweep on main.
-- This run: merged #1785 (skills Refresh rescans, #1766; list_pages roster note, #1777) and #1786 (x/net and go1.27.5 for govulncheck, #1758; `make lgtm` replaces `docker/observability`, #1775). Main went to 0 Dependabot alerts. #1787 filed (P3, waiting).
+- This run: merged #1789 (skills walk once per coalesce window, #1788) and #1798 (conformance 0.2.0: stateless `initialize` 404, testserver diagnostic tools, SEP-2164 `data.uri`, `inputResponses` check, #1797). Closed Dependabot #1784 as superseded. #1799 filed (P3, waiting): stateless tool logs.
 
 ## Across threads
 

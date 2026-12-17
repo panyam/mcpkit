@@ -147,3 +147,10 @@ there.
 `govulncheck` grades the standard library of the Go that runs it. CI's setup-go reads the root
 `go.mod` `toolchain` line, and a local run uses the installed Go. Run it as
 `GOTOOLCHAIN=<toolchain from go.mod> make vulncheck` to see what CI sees (#1758).
+
+## A pre-push that runs `make ci` inline
+
+The pre-push hook queues a run on `local-ci-serve` and gives the enqueue call 5 seconds. When the
+server is busy, the call times out and the hook runs all of `make ci` inside `git push`, about 20
+minutes. The server may still queue the run, so the SHA runs twice. If a push hangs on
+`local-ci.sh --sha`, stop the push and push again once `devci status` answers quickly.

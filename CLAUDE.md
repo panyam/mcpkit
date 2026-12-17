@@ -101,6 +101,8 @@ Build and CI:
 - `govulncheck` green doesn't mean dependencies are current (`DEPENDENCY_POLICY.md`). Locally run
   it under the root go.mod's toolchain (`NOTES.md` § Local govulncheck).
 - Dependabot PRs get no CI. Run `make ci` on one before merging it (`NOTES.md` § pnpm release age).
+- The npm conformance suite is pinned by `CONF_PKG` in three scripts (#1797). Bump it on purpose, and
+  fix what the new release flags in the same PR (`conformance/NOTES.md` § npm conformance pin).
 
 Git, GitHub and releases:
 - Every branch here carries workflows, so creating one needs a token with `workflow` scope
