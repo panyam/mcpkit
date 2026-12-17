@@ -146,6 +146,11 @@ const AppMIMEType = "text/html;profile=mcp-app"
 type ToolMeta struct {
 	// UI contains MCP Apps presentation metadata.
 	UI *UIMetadata `json:"ui,omitempty"`
+
+	// Extra holds other _meta keys, such as "io.protokit/schemaProfile". They marshal next to
+	// ui. A key UI writes ("ui", "ui/resourceUri") stays UI's: Extra can't overwrite it.
+	// Unmarshal puts every key it doesn't recognise here, so a client can read them.
+	Extra map[string]any `json:"-"`
 }
 
 // metaResourceURIKey is the flat-form fallback key emitted alongside
@@ -158,11 +163,23 @@ const metaResourceURIKey = "ui/resourceUri"
 // upstream ext-apps's emit. Other UI fields stay under the nested form only.
 func (m ToolMeta) MarshalJSON() ([]byte, error) {
 	type alias ToolMeta
-	// Without UI, behave like default struct marshal — emits empty object.
-	if m.UI == nil {
+	// Without UI or extra keys, behave like default struct marshal — emits empty object.
+	if m.UI == nil && len(m.Extra) == 0 {
 		return json.Marshal(alias(m))
 	}
 	out := map[string]json.RawMessage{}
+	for k, v := range m.Extra {
+		b, err := json.Marshal(v)
+		if err != nil {
+			return nil, err
+		}
+		out[k] = b
+	}
+	if m.UI == nil {
+		return json.Marshal(out)
+	}
+	delete(out, "ui")
+	delete(out, metaResourceURIKey)
 	uiBytes, err := json.Marshal(m.UI)
 	if err != nil {
 		return nil, err
@@ -188,6 +205,20 @@ func (m *ToolMeta) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	m.UI = nil
+	m.Extra = nil
+	for k, v := range raw {
+		if k == "ui" || k == metaResourceURIKey {
+			continue
+		}
+		var x any
+		if err := json.Unmarshal(v, &x); err != nil {
+			return err
+		}
+		if m.Extra == nil {
+			m.Extra = map[string]any{}
+		}
+		m.Extra[k] = x
+	}
 	if uiBytes, ok := raw["ui"]; ok {
 		var ui UIMetadata
 		if err := json.Unmarshal(uiBytes, &ui); err != nil {
