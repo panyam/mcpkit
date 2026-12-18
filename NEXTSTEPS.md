@@ -11,7 +11,7 @@ Maintained by /checkpoint: one thread per branch, pruned when the branch merges.
 - Mission #1683 (ai_inside_ui): 5/5 tickets closed, issue open. It closes after a by-hand Lanternfall run from Claude Code through `rooms-channel`. `make exercise-aipage` last passed 2026-11-09 @ b67480db.
 - Mission #1580 (host_completion): 7/8. Only #1576 (A2A client) is left, and it's `waiting`.
 - Events (SEP-3415 Final): #1802 (heartbeat grant, `Mcp-Param`) and #1804 (retry caps and the retry control) merged 2026-12-17, and `make testconf-events` passes with no failures. Upstream conformance 521 is re-pinned to the ext-events Beta page and waits on Luca's re-review. In 541, the reconnect row's 3x rewrite (#1736) waits on KK's PR for `heartbeatMs` on the mock's `active`. The new client rows are conformance#636.
-- protogen moved to protokit (panyam/protokit#37): `ext/protomcp` passes tool hints and `_meta` through on protokit v0.5.4 (#1803), and `core.ToolMeta.Extra` holds extra `_meta` keys. The bookservice example shows a read-only hint. Phase 4 deprecates `experimental/ext/protogen`.
+- protogen moved to protokit (panyam/protokit#37) and is gone from mcpkit (#1809). `ext/protomcp` registers `protoc-gen-mcp` output, and protogen's tickets now live in protokit (#59, #60, #61).
 - `origin/deps/sweep-2026-11` holds one minor-sweep commit on top of v0.8.15, with no PR. Open a PR for it, or redo the sweep on main.
 - This run: merged #1807, closing #1726, #1799 (stateless `EmitLog` at the request's `_meta` `logLevel`) and #1808 (upstream groups PR, opened as conformance#638). `../conf-groups` fast-forwarded to fork 2026a15, which `testconf-groups` now needs for the client scenarios.
 
