@@ -88,6 +88,15 @@ func main() {
 		return
 	}
 
+	// Groups extension client scenarios. See groups.go.
+	if drive, ok := groupsDrivers[scenario]; ok {
+		if err := drive(serverURL); err != nil {
+			log.Fatalf("%s: %v", scenario, err)
+		}
+		log.Printf("SUCCESS: %s driven", scenario)
+		return
+	}
+
 	if strings.HasPrefix(scenario, "sep-2640-client-verify-") {
 		mode := strings.TrimPrefix(scenario, "sep-2640-client-verify-")
 		if err := driveSEP2640Verify(serverURL, mode); err != nil {

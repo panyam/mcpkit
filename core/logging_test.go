@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -258,4 +259,36 @@ func TestNotifyResourcesChanged(t *testing.T) {
 func TestNotifyResourcesChangedNoSession(t *testing.T) {
 	// Should not panic
 	NotifyResourcesChanged(context.Background())
+}
+
+// On the stateless wire there is no session. The request's _meta logLevel
+// sets the level, and the message goes to the request's own notify func (#1799).
+func TestEmitLogStatelessLevelFromMeta(t *testing.T) {
+	for _, tc := range []struct {
+		logLevel string
+		want     []string
+	}{
+		{"", nil},
+		{"warning", []string{"error"}},
+		{"debug", []string{"info", "error"}},
+		{"loud", nil},
+	} {
+		var got []string
+		ctx := WithStatelessNotifyFunc(context.Background(), func(method string, params any) {
+			if method == "notifications/message" {
+				got = append(got, params.(LogMessage).Level)
+			}
+		})
+		ctx = WithRequestMeta(ctx, &RequestMeta{LogLevel: tc.logLevel})
+		EmitLog(ctx, LogInfo, "test", "info message")
+		BaseContext{Context: ctx}.EmitLog(LogError, "test", "error message")
+		if fmt.Sprint(got) != fmt.Sprint(tc.want) {
+			t.Errorf("logLevel %q: sent %v, want %v", tc.logLevel, got, tc.want)
+		}
+	}
+}
+
+func TestEmitLogZeroBaseContext(t *testing.T) {
+	// Should not panic
+	BaseContext{}.EmitLog(LogError, "test", "dropped")
 }

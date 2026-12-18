@@ -127,6 +127,20 @@ func TestStatelessDiagnostic_LoggingTool(t *testing.T) {
 			t.Errorf("got %v with no logLevel in _meta", f)
 		}
 	}
+
+	for level, want := range map[string]int{"info": 1, "error": 0} {
+		_, frames = callStateless(t, url, "test_logging_tool",
+			map[string]any{"io.modelcontextprotocol/logLevel": level})
+		got := 0
+		for _, f := range frames {
+			if f["method"] == "notifications/message" {
+				got++
+			}
+		}
+		if got != want {
+			t.Errorf("logLevel %s: %d notifications/message, want %d; frames = %v", level, got, want, frames)
+		}
+	}
 }
 
 func resultText(f map[string]any) string {

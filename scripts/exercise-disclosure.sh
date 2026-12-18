@@ -12,7 +12,8 @@
 #      connects a plain client and a groups client, and prints the size of
 #      groups/get next to the flat tools/list.
 #   4. testconf-groups, the fork's groups scenario against
-#      examples/disclosure on both wires (#1708).
+#      examples/disclosure on both wires (#1708), and its two client
+#      scenarios against cmd/testclient (#1726).
 #
 # Exits 1 if any step failed.
 set -u
@@ -78,7 +79,7 @@ for wire in legacy stateless; do
     wait "$pid" 2>/dev/null
 done
 
-echo "  4. groups conformance scenario:"
+echo "  4. groups conformance, server and client scenarios:"
 make -C "$ROOT" testconf-groups >"$LOG/groups.log" 2>&1 || fail=1
 echo "    $(grep -E '^testconf-groups: ' "$LOG/groups.log" | tail -1 | sed 's/ (artifacts.*//' || true)"
 grep -q '^testconf-groups: ' "$LOG/groups.log" || echo "    testconf-groups: no summary, see $LOG/groups.log"

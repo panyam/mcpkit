@@ -11,7 +11,9 @@
 //
 // The draft has no sponsor and its shapes can change. Server side, build a
 // Catalog and call RegisterWith after registering the primitives it names.
-// Client side, wrap a *client.Client with NewClient.
+// Client side, wrap a *client.Client with NewClient. Its List and Get return
+// ErrNotAdvertised, without a request, when the server didn't advertise the
+// extension.
 package groups
 
 import (

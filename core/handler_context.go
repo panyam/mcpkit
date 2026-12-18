@@ -234,22 +234,12 @@ func (bc BaseContext) Baggage() Baggage {
 
 // --- BaseContext methods (shared by all handler types) ---
 
-// EmitLog sends a log notification at the given severity level.
+// EmitLog sends a log notification at the given severity level, with the
+// same level rules as the package-level EmitLog.
 //
 // Deprecated: per SEP-2577. Retained in 0.4; removal deferred to a future release (~2027 at the earliest, issue 850). See docs/SEP_2577_DEPRECATIONS.md.
 func (bc BaseContext) EmitLog(level LogLevel, logger string, data any) {
-	if bc.sc == nil || bc.sc.notify == nil || bc.sc.logLevel == nil {
-		return
-	}
-	minLevel := bc.sc.logLevel.Load()
-	if minLevel == nil || level < *minLevel {
-		return
-	}
-	bc.sc.notify("notifications/message", LogMessage{
-		Level:  level.String(),
-		Logger: logger,
-		Data:   data,
-	})
+	emitLog(bc.Context, bc.sc, level, logger, data)
 }
 
 // SessionID returns the transport-assigned session ID for this request.
