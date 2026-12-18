@@ -22,7 +22,6 @@ SUB_MODS_TO_TAG := \
 	experimental/ext/events \
 	experimental/ext/events/stores/memory experimental/ext/events/stores/gorm experimental/ext/events/stores/redis \
 	experimental/ext/events/clients/go \
-	experimental/ext/protogen \
 	experimental/ext/rooms experimental/ext/rooms/massrelay \
 	experimental/integrations/roomsevents \
 	cmd/testclient cmd/common cmd/mcpskills \
@@ -249,9 +248,6 @@ test-mcpskills-walkthrough: ## Run the mcpskills CLI walkthrough non-interactive
 
 build-bridge: ## Compile mcp-app-bridge.ts → .js (delegates to ext/ui)
 	@bash ext/ui/scripts/build-bridge.sh
-
-test-protogen: ## Run protogen sub-module tests
-	@bash scripts/test-protogen.sh
 
 test-e2e: ## Run all E2E tests (auth, apps — no Docker)
 	@bash scripts/test-e2e.sh
@@ -551,5 +547,5 @@ setup: setup-tools setup-hooks ## Full development setup
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-18s\033[0m %s\n", $$1, $$2}'
 
-.PHONY: build test test-wasm test-web-examples test-examples lgtm test-race test-v cover cover-html cover-func cover-all test-auth test-ui test-skills test-mcpskills build-mcpskills test-mcpskills-walkthrough test-protogen test-e2e test-experimental test-apps-playwright test-apps-playwright-docker test-apps-playwright-all test-apps-playwright-docker-all refresh-visual-gallery release-audit-apps demo-app demo-upstream testkcl testkcl-auto testall test-report smoke smoke-wire verify-dual testconfall testconf testconfauth testconf-client testconf-tasks testconf-tasks-v2 testconf-mrtr testconf-file-inputs testconf-auth-server testconf-elicitation testconf-skills testconf-events testconf-events-client conf-events-setup conf-pending-setup testconf-agents conf-agents-setup testconf-groups conf-groups-setup conf-skills-setup exercise-aipage exercise-events exercise-web-examples exercise-wire exercise-disclosure exercise-server-card conf-events-remote testconf-stateless testconf-upstream-audit testconf-external-checker refresh-conformance check-conformance-stale check-local-suites-stale check-conf-fixture-guards check-kcl-guards check-rooms-ts-version check-snippets check-examples-build check-example-tests-listed check-dep-consistency check-tagged-modules check-tag-set check-dependabot-dirs update-dep-baseline dep-sweep check-auth-markers refresh-apps-compat-report check-apps-compat-stale vet lint vulncheck seccheck secrets verify-submodule-deps verify-submodule-deps-resolve audit ci $(addprefix ci-,$(CI_GROUPS)) ci-full serve serve-streamable serve-both tidy tidy-all bump-root collect-walkthroughs ghbuild ghserve ghdeploy tag tag-push tag-next check-install hooks prepush release-publish rehearse-release setup-tools setup-hooks setup upkcl downkcl kcllogs build-bridge help
+.PHONY: build test test-wasm test-web-examples test-examples lgtm test-race test-v cover cover-html cover-func cover-all test-auth test-ui test-skills test-mcpskills build-mcpskills test-mcpskills-walkthrough test-e2e test-experimental test-apps-playwright test-apps-playwright-docker test-apps-playwright-all test-apps-playwright-docker-all refresh-visual-gallery release-audit-apps demo-app demo-upstream testkcl testkcl-auto testall test-report smoke smoke-wire verify-dual testconfall testconf testconfauth testconf-client testconf-tasks testconf-tasks-v2 testconf-mrtr testconf-file-inputs testconf-auth-server testconf-elicitation testconf-skills testconf-events testconf-events-client conf-events-setup conf-pending-setup testconf-agents conf-agents-setup testconf-groups conf-groups-setup conf-skills-setup exercise-aipage exercise-events exercise-web-examples exercise-wire exercise-disclosure exercise-server-card conf-events-remote testconf-stateless testconf-upstream-audit testconf-external-checker refresh-conformance check-conformance-stale check-local-suites-stale check-conf-fixture-guards check-kcl-guards check-rooms-ts-version check-snippets check-examples-build check-example-tests-listed check-dep-consistency check-tagged-modules check-tag-set check-dependabot-dirs update-dep-baseline dep-sweep check-auth-markers refresh-apps-compat-report check-apps-compat-stale vet lint vulncheck seccheck secrets verify-submodule-deps verify-submodule-deps-resolve audit ci $(addprefix ci-,$(CI_GROUPS)) ci-full serve serve-streamable serve-both tidy tidy-all bump-root collect-walkthroughs ghbuild ghserve ghdeploy tag tag-push tag-next check-install hooks prepush release-publish rehearse-release setup-tools setup-hooks setup upkcl downkcl kcllogs build-bridge help
 .DEFAULT_GOAL := help
