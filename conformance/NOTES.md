@@ -909,3 +909,7 @@ run alone and would drop them.
 
 The client scenarios register as extension scenarios, so the runner skips them on
 `--spec-version draft` unless `--force` is passed.
+
+Upstream PR 638 proposes all three groups scenarios from the fork branch `feat/groups-extension`,
+cut from upstream main. It stays a draft until the SEP has a number, and then the IDs get renamed.
+`feat/groups-conformance` keeps the fork-era helper names, and mcpkit's suite still reads it.
