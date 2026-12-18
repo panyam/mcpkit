@@ -53,7 +53,6 @@ A new issue gets `P0`–`P3`, plus a mission link (blocked-by on the mission iss
 with its trigger. Run a mission's exercise after each merged PR on it and log the result on the
 mission issue. The `mission:active` label marks the active ones, one worktree each:
 
-- **#1701** `mission_progressive_disclosure`: `make exercise-disclosure`.
 - **#1554** `mission_apps_host` (label `mcpapps`): `make test-apps-playwright`.
 - **#1737** `mission_server_card`: `make exercise-server-card`.
 
