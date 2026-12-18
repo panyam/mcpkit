@@ -5,7 +5,7 @@
 all: generate test run 
 
 generate: ## Generate Go code from proto files (gen/ is replaced only if buf succeeds)
-	bash ../../../experimental/ext/protogen/scripts/generate.sh .
+	bash ../../../scripts/buf-generate.sh .
 
 run: ## Run the example MCP server
 	go run .
