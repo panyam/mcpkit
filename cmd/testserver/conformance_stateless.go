@@ -43,8 +43,8 @@ func registerStatelessDiagnosticTools(srv *server.Server) {
 		},
 	))
 
-	// Logs at info. A request with no logLevel in its _meta must get no
-	// notifications/message.
+	// Logs at info. A request with logLevel info or lower in its _meta gets one
+	// notifications/message, and a request with none gets nothing (#1799).
 	srv.Register(core.TextTool[emptyInput]("test_logging_tool",
 		"Emits an info log (SEP-2575 diagnostic)",
 		func(ctx core.ToolContext, _ emptyInput) (string, error) {

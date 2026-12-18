@@ -64,8 +64,10 @@ type LogMessage struct {
 	Data   any    `json:"data"`
 }
 
-// EmitLog sends a notifications/message to the connected client if the session's
-// log level allows it. Safe to call even if no session context is present (no-op).
+// EmitLog sends a notifications/message to the client if the log level allows
+// it. The level comes from logging/setLevel on the session wire, and from the
+// request's _meta logLevel on the stateless wire. Safe to call with no session
+// or request context (no-op).
 //
 // level is the severity of the message. logger is an optional logger name
 // (typically the tool or subsystem name). data is the log payload (string, map, etc.).
@@ -80,21 +82,34 @@ type LogMessage struct {
 //
 // Deprecated: per SEP-2577. Retained in 0.4; removal deferred to a future release (~2027 at the earliest, issue 850). See docs/SEP_2577_DEPRECATIONS.md.
 func EmitLog(ctx context.Context, level LogLevel, logger string, data any) {
-	sc := sessionFromContext(ctx)
-	if sc == nil || sc.notify == nil || sc.logLevel == nil {
+	emitLog(ctx, sessionFromContext(ctx), level, logger, data)
+}
+
+// emitLog backs both EmitLog forms. On the session wire, logging/setLevel
+// sets the level, and the session's notify func sends the message. On the
+// stateless wire, the request's own _meta logLevel sets it, and the message
+// goes down that request's response stream (#1799). With no level, nothing
+// is sent, on either wire.
+func emitLog(ctx context.Context, sc *sessionCtx, level LogLevel, logger string, data any) {
+	msg := LogMessage{Level: level.String(), Logger: logger, Data: data}
+	if sc != nil && sc.notify != nil {
+		if sc.logLevel == nil {
+			return
+		}
+		if minLevel := sc.logLevel.Load(); minLevel != nil && level >= *minLevel {
+			sc.notify("notifications/message", msg)
+		}
 		return
 	}
-	minLevel := sc.logLevel.Load()
-	if minLevel == nil {
-		// Logging not enabled for this session (client never called logging/setLevel)
+	if ctx == nil {
 		return
 	}
-	if level < *minLevel {
+	notify := statelessNotifyFuncFromContext(ctx)
+	meta := RequestMetaFromContext(ctx)
+	if notify == nil || meta == nil || meta.LogLevel == "" {
 		return
 	}
-	sc.notify("notifications/message", LogMessage{
-		Level:  level.String(),
-		Logger: logger,
-		Data:   data,
-	})
+	if minLevel, ok := ParseLogLevel(meta.LogLevel); ok && level >= minLevel {
+		notify("notifications/message", msg)
+	}
 }

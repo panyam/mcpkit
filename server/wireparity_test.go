@@ -601,6 +601,48 @@ func TestWireParity(t *testing.T) {
 		}
 	})
 
+	t.Run("1799 a tool's EmitLog reaches the client at the requested level", func(t *testing.T) {
+		var logs atomic.Int64
+		intercept := func(method string, params any, next core.NotifyFunc) {
+			if method == "notifications/message" {
+				logs.Add(1)
+			}
+			next(method, params)
+		}
+		s := parityFixture(t, WithNotifyInterceptor(intercept))
+		s.RegisterTool(core.ToolDef{Name: "logs"}, func(ctx core.ToolContext, _ core.ToolRequest) (core.ToolResponse, error) {
+			ctx.EmitLog(core.LogInfo, "parity", "method form")
+			core.EmitLog(ctx, core.LogWarning, "parity", "function form")
+			ctx.EmitLog(core.LogDebug, "parity", "below the level")
+			return core.TextResult("ok"), nil
+		})
+		logCall := func(t *testing.T, w parityWire, level string) int64 {
+			t.Helper()
+			params := map[string]any{"name": "logs", "arguments": map[string]any{}}
+			if level != "" {
+				params["_meta"] = map[string]any{"io.modelcontextprotocol/logLevel": level}
+			}
+			before := logs.Load()
+			if _, rpcErr := w.call(t, "tools/call", params); rpcErr != nil {
+				t.Fatalf("%s tools/call: %v", w.name, rpcErr)
+			}
+			return logs.Load() - before
+		}
+		for _, w := range parityWires(t, s, map[string]any{}) {
+			if got := logCall(t, w, ""); got != 0 {
+				t.Errorf("%s wire, no level set: %d log notifications, want 0", w.name, got)
+			}
+			if w.name == "session" {
+				if _, rpcErr := w.call(t, "logging/setLevel", map[string]any{"level": "info"}); rpcErr != nil {
+					t.Fatalf("session logging/setLevel: %v", rpcErr)
+				}
+			}
+			if got := logCall(t, w, "info"); got != 2 {
+				t.Errorf("%s wire, level info: %d log notifications, want 2 (info and warning, not debug)", w.name, got)
+			}
+		}
+	})
+
 	t.Run("1520 a notification gets no response on either wire", func(t *testing.T) {
 		s := parityFixture(t)
 		s.HandleMethod("notifications/parity_panics", func(core.MethodContext, json.RawMessage, json.RawMessage) *core.Response {
