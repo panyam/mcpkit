@@ -94,7 +94,17 @@ func parityWires(t *testing.T, s *Server, caps map[string]any) []parityWire {
 			params = map[string]any{}
 		}
 		if method != "initialize" {
-			params["_meta"] = meta
+			// A row's own _meta keys, such as logLevel, go on top of the envelope.
+			m := map[string]any{}
+			for k, v := range meta {
+				m[k] = v
+			}
+			if own, ok := params["_meta"].(map[string]any); ok {
+				for k, v := range own {
+					m[k] = v
+				}
+			}
+			params["_meta"] = m
 		}
 		body := map[string]any{"jsonrpc": "2.0", "id": nextID.Add(1), "method": method, "params": params}
 		headers := map[string]string{}
