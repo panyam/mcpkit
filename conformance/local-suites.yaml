@@ -285,6 +285,9 @@ suites:
       nests a disputes group under billing and users, so the nesting checks
       have something to grade. Each check has a negative control in the fork's
       negative.test.ts. Check IDs use a groups- prefix until the SEP is numbered,
-      and INFO for the same reason as agents. Client scenarios (no groups/* to a
-      server without the extension, stopping on a cycle) are not written yet.
-    tracking: "mcpkit 1708"
+      and INFO for the same reason as agents. Two client scenarios drive
+      cmd/testclient on both wires, measured 2026-12-17 at fork 2026a15:
+      groups-client-unadvertised (no groups/* to a server without the
+      extension) and groups-client-cycle (the walk stops on alpha, beta, alpha
+      and on a self-loop), 6 of 6 checks.
+    tracking: "mcpkit 1708, 1726"
