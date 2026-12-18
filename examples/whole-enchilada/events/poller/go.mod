@@ -8,7 +8,7 @@ replace (
 )
 
 require (
-	github.com/panyam/mcpkit v0.8.33
+	github.com/panyam/mcpkit v0.8.34
 	github.com/panyam/mcpkit/experimental/ext/events v0.6.0
 )
 
