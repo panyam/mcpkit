@@ -246,11 +246,14 @@ func TestGetUnknownAgentIsNotFound(t *testing.T) {
 	assert.Equal(t, agents.ReasonAgentNotFound, errorReason(t, rpcErr))
 }
 
-func TestGetEmptyNameIsInvalidParams(t *testing.T) {
+// agents-ig#33: an empty name gets the same answer as an unknown one.
+func TestGetEmptyNameIsNotFound(t *testing.T) {
 	tc, _ := newAgentsServer(t, sepWorkflowAgent())
 
 	_, err := tc.Client.Call(t.Context(), agents.MethodGet, agents.GetAgentParams{})
-	assert.Equal(t, core.ErrCodeInvalidParams, rpcError(t, err).Code)
+	rpcErr := rpcError(t, err)
+	assert.Equal(t, core.ErrCodeInvalidParams, rpcErr.Code)
+	assert.Equal(t, agents.ReasonAgentNotFound, errorReason(t, rpcErr))
 }
 
 // A caller must not be able to tell a hidden agent from a nonexistent one:

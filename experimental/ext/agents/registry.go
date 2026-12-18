@@ -338,10 +338,9 @@ func (r *Registry) handleGet(ctx core.MethodContext, id json.RawMessage, params 
 		}
 	}
 	span.SetAttribute("mcp.agent.id", p.Name)
-	if p.Name == "" {
-		return core.NewErrorResponse(id, core.ErrCodeInvalidParams, "agents/get: name is required")
-	}
 
+	// An empty name is an unknown agent (agents-ig#33). Register rejects
+	// empty names, so the lookup below never finds one.
 	r.mu.RLock()
 	def, ok := r.byName[p.Name]
 	r.mu.RUnlock()
