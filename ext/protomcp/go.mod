@@ -3,7 +3,7 @@ module github.com/panyam/mcpkit/ext/protomcp
 go 1.26.11
 
 require (
-	github.com/panyam/mcpkit v0.8.34
+	github.com/panyam/mcpkit v0.8.35
 	github.com/panyam/protokit/mcp v0.6.0
 	github.com/stretchr/testify v1.12.1
 )
