@@ -3,11 +3,11 @@
 # directory first and replaces gen/ only when buf succeeds, so a failed
 # generate leaves the committed files in place (#1551).
 #
-#   generate.sh <dir containing buf.gen.yaml>
+#   scripts/buf-generate.sh <dir containing buf.gen.yaml>
 set -euo pipefail
-dir="${1:?usage: generate.sh <dir containing buf.gen.yaml>}"
+dir="${1:?usage: buf-generate.sh <dir containing buf.gen.yaml>}"
 cd "$dir"
-tmp="$(mktemp -d "${TMPDIR:-/tmp}/protogen-gen.XXXXXX")"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/buf-generate.XXXXXX")"
 trap 'rm -rf "$tmp"' EXIT
 buf generate -o "$tmp"
 if [ ! -d "$tmp/gen" ]; then

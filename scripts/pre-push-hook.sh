@@ -69,6 +69,3 @@ cd "$OLDPWD"
 echo "Running ext/ui tests..."
 cd ext/ui && go test ./...
 cd "$OLDPWD"
-
-echo "Running experimental/ext/protogen tests..."
-cd experimental/ext/protogen && go test ./...

@@ -25,7 +25,6 @@ resolve_script() {
         test-race)                             echo "scripts/test-race.sh" ;;
         test-auth)                             echo "scripts/test-auth.sh" ;;
         test-ui)                               echo "ext/ui/scripts/test.sh" ;;
-        test-protogen)                         echo "scripts/test-protogen.sh" ;;
         test-otel)                             echo "scripts/test-otel.sh" ;;
         test-otel-example)                     echo "scripts/test-otel-example.sh" ;;
         test-e2e)                              echo "scripts/test-e2e.sh" ;;
@@ -108,7 +107,6 @@ run_stage 1 9 unit+coverage cover-html
 run_stage 2 9 race test-race
 run_stage 3 9 auth test-auth
 run_stage 4 9 ui test-ui
-run_stage 5 9 protogen test-protogen
 run_stage 5a 9 otel-adapter test-otel
 run_stage 5b 9 otel-example test-otel-example
 run_stage 6 9 e2e test-e2e
