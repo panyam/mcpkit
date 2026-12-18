@@ -8,8 +8,8 @@ replace (
 )
 
 require (
-	github.com/panyam/mcpkit v0.8.32
-	github.com/panyam/mcpkit/experimental/ext/agents v0.8.32
+	github.com/panyam/mcpkit v0.8.33
+	github.com/panyam/mcpkit/experimental/ext/agents v0.8.33
 	github.com/stretchr/testify v1.12.1
 )
 
