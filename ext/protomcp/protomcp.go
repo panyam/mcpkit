@@ -34,11 +34,18 @@ type Server struct {
 var (
 	_ runtime.Server           = (*Server)(nil)
 	_ runtime.CompletionServer = (*Server)(nil)
+	_ runtime.FeatureServer    = (*Server)(nil)
 )
 
 // New returns an adapter that registers on srv.
 func New(srv *server.Server) *Server {
 	return &Server{srv: srv}
+}
+
+// Supports reports true for elicitation and sampling. Every session this adapter puts in a
+// handler's context sends both through mcpkit. A client without them gets an error at call time.
+func (s *Server) Supports(f runtime.Feature) bool {
+	return f == runtime.FeatureElicitation || f == runtime.FeatureSampling
 }
 
 // AddTool registers t as an mcpkit tool. An empty OutputSchema stays unset. Each set hint in

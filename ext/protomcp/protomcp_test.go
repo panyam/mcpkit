@@ -235,3 +235,18 @@ func TestStrictProfileReachesTheClient(t *testing.T) {
 	require.NotNil(t, tools[0].Meta)
 	assert.Equal(t, "anthropic-strict", tools[0].Meta.Extra[runtime.ProfileMetaKey])
 }
+
+// TestToolsNeedingSessionFeaturesRegister checks that protokit's registration check accepts
+// this adapter for tools that elicit or sample, and refuses a feature it doesn't know.
+func TestToolsNeedingSessionFeaturesRegister(t *testing.T) {
+	adapter := protomcp.New(server.NewServer(core.ServerInfo{Name: "t", Version: "1"}))
+	require.NoError(t, runtime.AddTools(adapter, runtime.Tool{
+		Name:        "review",
+		InputSchema: json.RawMessage(`{"type":"object"}`),
+		Needs:       []runtime.Feature{runtime.FeatureElicitation, runtime.FeatureSampling},
+		Handler: func(context.Context, json.RawMessage) (runtime.ToolResult, error) {
+			return runtime.ToolResult{}, nil
+		},
+	}))
+	assert.False(t, adapter.Supports(runtime.Feature("telepathy")))
+}
