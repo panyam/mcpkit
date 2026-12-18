@@ -61,7 +61,9 @@ name, as `server.Register` does.
 
 ## Moving from experimental/ext/protogen
 
-`experimental/ext/protogen` generated mcpkit calls directly. To move to `protoc-gen-mcp`:
+`experimental/ext/protogen` generated mcpkit calls directly. mcpkit removed it after protokit took
+the generator over, and its last tag is `experimental/ext/protogen/v0.8.32`. To move to
+`protoc-gen-mcp`:
 
 - Install `protoc-gen-mcp` from `github.com/panyam/protokit/mcp/cmd/protoc-gen-mcp`. Write
   `variants=inprocess` and `variants=grpc` as two plugin options.

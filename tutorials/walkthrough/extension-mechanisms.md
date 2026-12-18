@@ -122,7 +122,6 @@ client/                       ← client impl (transports, reconnect, auth retry
 ext/auth/                     ← stable extension, separate go.mod
 ext/ui/                       ← stable extension (Apps), separate go.mod
 
-experimental/ext/protogen/    ← in-flux: proto → MCP codegen
 experimental/ext/events/      ← in-flux: events as first-class
 ```
 

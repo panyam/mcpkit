@@ -51,7 +51,7 @@ works. New targets must be added to both files.
 mcpkit is a multi-module repo. The root module holds `core/`, `server/`,
 `client/`, and `testutil/`. Extensions live in their own modules under
 `ext/` and `experimental/ext/` (`ext/auth`, `ext/tasks`, `ext/ui`,
-`ext/otel`, `ext/skills`, `experimental/ext/events`, `experimental/ext/protogen`).
+`ext/otel`, `ext/skills`, `ext/protomcp`, `experimental/ext/events`).
 
 Because each extension is a separate `go.mod`, `just test` does **not** cover
 them. After changing anything in `core/`, run `just tidy-all` so the
