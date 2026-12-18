@@ -7,6 +7,48 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.35] - 2026-12-18
+
+## Merged
+
+- #1810 ext/protomcp: declare elicitation and sampling for protokit v0.6.0
+- #1809 protogen: remove experimental/ext/protogen
+- #1807 groups client conformance and the upstream PR; stateless EmitLog
+- #1803 ext/protomcp: pass tool hints and _meta to mcpkit
+- #1804 events: cap webhook retries by count and elapsed window, and add the retry conformance control
+- #1802 events: SEP-3415 Final heartbeat grant and Mcp-Param headers
+- #1801 deps: protokit v0.5.1, and the bookservice example regenerated with it
+- #1800 ext/protomcp: adapter for protokit's protoc-gen-mcp
+- #1798 Conformance 0.2.0: stateless initialize 404, diagnostic tools, two SHOULDs
+- #1789 Skills: walk the FS once per coalesce window
+- #1786 deps: clear the vulncheck advisories; examples: use goapplib's shared lgtm stack
+- #1785 ext/skills: Refresh rescans the FS; rooms: list_pages says why it's empty
+- #1783 build(deps): bump the npm-deps group across 2 directories with 6 updates
+- #1782 build(deps): bump vite from 8.3.5 to 8.4.4 in /experimental/ext/rooms/ts
+- #1781 build(deps): bump vite from 8.3.4 to 8.4.4 in /ext/ui/assets
+- #1779 build(deps): bump panyam/ci-actions/.github/workflows/npm-publish.yml from 0.1.2 to 0.6.2
+- #1778 build(deps): bump panyam/ci-actions from 0.1.2 to 0.6.2
+- #1770 build(deps): bump cross-spawn from 7.0.6 to 7.1.2 in /experimental/ext/rooms/ts
+- #1750 build(deps): bump @hono/node-server from 1.19.17 to 1.19.19 in /examples/tasks in the npm_and_yarn group across 1 directory
+- #1769 build(deps): bump cross-spawn from 7.0.6 to 7.1.2 in /ext/ui/assets
+- #1752 build(deps): bump ossf/scorecard-action from 2.5.0 to 2.6.0
+- #1776 ci: run release workflows one at a time
+- #1774 Move CI onto local-ci (make ci-<group>), tag each green merge
+- #1773 ci: run docs, interop and CodeQL on releases only
+
+## Commits
+
+- agents: answer agents/get with an empty name as agent_not_found (ec64abd7)
+- agents: reject an agent with an empty name (a2d6851d)
+- Pin the conformance suite to 0.2.0-alpha.12 (d5cd5aad)
+- conf-fixture-guards: give the self-test listener a backlog above 1 (a8e9f1ba)
+- Regenerate lanternfall static/app.js after the vite 8.4.4 bump (32ca375c)
+- Clear the @hono/node-server alerts in conformance and examples/tasks (3b40a9cf)
+- Bump cross-spawn and vite in the dev npm trees for open alerts (a2cada5f)
+- dependabot: wait 2 days before proposing an npm version (71d8947b)
+
+Full notes: [docs/releases/v0.8.35.md](docs/releases/v0.8.35.md)
+
 ## [v0.8.29] - 2026-12-09
 
 A dependency-only release that picks up new versions of its dependencies.
