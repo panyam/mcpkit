@@ -122,6 +122,13 @@ each request by its shape (`server/stateless_detect.go`).
   to the page. So the elicitation in `tasks-v2` and `mrtr` arrives as `input_required` there,
   never as the session wire's "The server asks" panel.
 
+## protogen/bookservice: bumping protokit
+
+`buf.gen.yaml` pins `protoc-gen-mcp` by version, apart from `go.mod`. Bump both together and
+run `make generate`. A `go.mod` bump alone keeps the old generated code, and the tests pass
+without the new generator's output. In #1810 the regenerated code failed to register until
+`ext/protomcp` declared `Supports`.
+
 ## demokit
 
 - **Non-interactive mode cannot do browser steps.** A step that opens a browser and expects user
