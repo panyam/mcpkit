@@ -31,8 +31,13 @@ Every handler's `ctx` holds an mcpkit session:
 
 The generated `Elicit<Msg>` and `SampleFor<Method>` helpers use the session, and so do
 `runtime.Elicit`, `runtime.Sample` and `runtime.ReportProgress`. Elicitation and sampling go out
-as server-initiated requests, so they fail on the stateless wire. A handler gets the mcpkit
-context back for MRTR or another mcpkit-only feature:
+as server-initiated requests, so they fail on the stateless wire.
+
+protokit checks each tool's features when it registers (panyam/protokit#62). `Server.Supports`
+reports elicitation and sampling, so tools with `mcp_elicit` or `mcp_sampling` register. A
+stateless or older client still makes those calls fail at run time.
+
+A handler gets the mcpkit context back for MRTR or another mcpkit-only feature:
 
 ```go
 func (s *bookService) ReviewBook(ctx context.Context, req *booksv1.ReviewBookRequest) (*booksv1.ReviewBookResponse, error) {
