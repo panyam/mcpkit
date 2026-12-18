@@ -61,6 +61,7 @@ func RegisterBookServiceMCP(srv runtime.Server, impl BookServiceMCPServer, opts 
 			Input:       (*ReviewBookRequest)(nil).ProtoReflect().Descriptor(),
 			Description: "Generate an AI review of a book, with user approval",
 			InputSchema: json.RawMessage(`{"properties":{"book_id":{"type":"string"}},"type":"object"}`),
+			Needs:       []runtime.Feature{runtime.FeatureElicitation, runtime.FeatureSampling},
 			Handler: func(ctx context.Context, args json.RawMessage) (runtime.ToolResult, error) {
 				var in ReviewBookRequest
 				if err := runtime.BindProto(args, &in); err != nil {
