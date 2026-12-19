@@ -7,6 +7,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.36] - 2026-12-18
+
+## Merged
+
+- #1813 ci: publish npm prereleases under their own dist-tag (ci-actions v0.6.3)
+
+Full notes: [docs/releases/v0.8.36.md](docs/releases/v0.8.36.md)
+
 ## [v0.8.35] - 2026-12-18
 
 ## Merged
