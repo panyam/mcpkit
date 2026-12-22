@@ -78,7 +78,7 @@ Build and CI:
 - CI is `scripts/ci.sh` (panyam/ci-actions local-ci). `make ci` runs every group, `make ci-<group>`
   one. Workflows only set up tools and call `make ci-<group>`; put new CI commands in `ci.sh`.
   `make hooks` installs the pre-push hook. Don't change the repo's `CI_MODE` without asking.
-- Never commit compiled binaries. A bare `go build` leaves one. `scripts/check-no-binaries.sh`
+- Never commit compiled binaries. A bare `go build` leaves one. `scripts/local-ci check-binaries`
   reads tracked files only, so run it after `git add`.
 - Never `gofmt -w` a glob. The tree isn't gofmt-clean. Format files by name.
 - Makefile and justfile recipes dispatch to `scripts/`; no inline logic (C8).

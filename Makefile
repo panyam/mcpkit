@@ -486,8 +486,7 @@ tag-next:
 setup-tools: ## Install development tools
 	@./scripts/setup-tools.sh
 
-setup-hooks: hooks ## Install git hooks (local-ci's pre-push runs make prepush; pre-commit rejects compiled binaries)
-	@./scripts/setup-hooks.sh
+setup-hooks: hooks ## Install git hooks (local-ci's pre-push runs make prepush; pre-commit rejects build artifacts)
 
 hooks: ## Install local-ci's pre-push hook, which runs make prepush, or make ci when the repo's CI_MODE is local
 	scripts/local-ci install-hook
@@ -495,8 +494,8 @@ hooks: ## Install local-ci's pre-push hook, which runs make prepush, or make ci 
 prepush: ## What the pre-push hook runs while CI runs on GitHub: sub-module go.mod checks and the core module tests
 	@bash scripts/pre-push-hook.sh
 
-check-no-binaries: ## CI gate — fail if any tracked file is a compiled executable
-	@./scripts/check-no-binaries.sh
+check-no-binaries: ## CI gate — fail if an executable, an archive, or a binary over 1 MB is tracked
+	@scripts/local-ci check-binaries
 
 check-ext-isolation: ## CI gate — fail if one extension module requires another (C4)
 	@./scripts/check-ext-isolation.sh

@@ -9,7 +9,7 @@
 # later, while every CI run stayed green.
 #
 # This is a build gate, not a test gate. It is cheap and its failure is
-# unambiguous, matching check-no-binaries.sh and check-ext-isolation.sh.
+# unambiguous, matching check-ext-isolation.sh.
 #
 # `go build` skips _test.go files, so each module is vetted too: vet
 # type-checks the test files. A stale call site in examples/events/kitchen-sink's

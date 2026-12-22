@@ -46,8 +46,8 @@ extension. `git add -A` then sweeps it into an unrelated commit. Nine accumulate
 `git filter-repo` purge took `.git` from 466 MB to 23 MB. Two layers now gate it, and both detect by
 **magic bytes, not filename**:
 
-- `scripts/pre-commit-hook.sh`, local, opt-in via `make setup-hooks`
-- `scripts/check-no-binaries.sh`, whole-tree, wired into `test.yml`. This one is the actual gate.
+- local-ci's pre-commit and pre-push hooks, installed by `make hooks`
+- `scripts/local-ci check-binaries`, whole-tree, in `scripts/ci.sh`. This one is the actual gate.
 
 `HANDOFF.md` and `HANDOFF_*.md` are gitignored for the same `git add -A` reason.
 
