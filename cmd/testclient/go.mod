@@ -3,9 +3,9 @@ module github.com/panyam/mcpkit/cmd/testclient
 go 1.26.11
 
 require (
-	github.com/panyam/mcpkit v0.8.37
-	github.com/panyam/mcpkit/experimental/ext/groups v0.8.37
-	github.com/panyam/mcpkit/ext/auth v0.8.37
+	github.com/panyam/mcpkit v0.8.38
+	github.com/panyam/mcpkit/experimental/ext/groups v0.8.38
+	github.com/panyam/mcpkit/ext/auth v0.8.38
 	github.com/panyam/oneauth v0.4.1
 )
 
@@ -28,7 +28,7 @@ require (
 	github.com/invopop/jsonschema v0.14.0 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
-	github.com/panyam/mcpkit/ext/skills v0.8.37
+	github.com/panyam/mcpkit/ext/skills v0.8.38
 	github.com/panyam/servicekit v0.2.10 // indirect
 	github.com/pb33f/ordered-map/v2 v2.3.1 // indirect
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3 // indirect
