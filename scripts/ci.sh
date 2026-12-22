@@ -103,7 +103,7 @@ conformance_suite() {
 
 group_test() {
   step check-workflows scripts/local-ci check-workflows
-  step no-binaries ./scripts/check-no-binaries.sh
+  step check-binaries scripts/local-ci check-binaries
   step ext-isolation ./scripts/check-ext-isolation.sh
   step recipe-complexity make check-recipe-complexity
   step release-workflows-selftest make check-release-workflows-selftest

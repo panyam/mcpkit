@@ -7,7 +7,7 @@
 #
 # The package to build is the manifest's "package", default ./web (#1719).
 #
-# web/dist/ is gitignored. Never commit server.wasm (scripts/check-no-binaries.sh).
+# web/dist/ is gitignored. Never commit server.wasm (scripts/local-ci check-binaries).
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 dir="$(cd "$1" && pwd)"

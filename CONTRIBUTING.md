@@ -22,7 +22,7 @@ just test          # core/server/client/testutil unit tests
 
 `make setup-hooks` installs two hooks. `pre-push` is local-ci's hook
 (`make hooks`), and runs `make prepush`: the sub-module go.mod check and the
-core module tests. `pre-commit` rejects compiled executables and files over 5 MB.
+core module tests. `pre-commit` rejects executables, archives, and binary files over 1 MB.
 
 CI runs on panyam/ci-actions' local-ci. `make ci` runs every CI group from
 `scripts/ci.sh`, and `make ci-<group>` runs one, such as `make ci-test-rooms`.
@@ -36,9 +36,10 @@ before anyone noticed, and removing them needed a history rewrite that took
 the repo from 466 MB to 23 MB. The hook detects them by magic bytes rather
 than filename, since these files have no distinguishing name.
 
-If a binary genuinely belongs in a commit, `git commit --no-verify` bypasses
-it. CI runs the same check over the whole tree (`just check-no-binaries`), so
-hooks are a fast local signal rather than the enforcement point.
+If a binary belongs in the repo, add `<path> allow-binary` to `.gitattributes`.
+`git commit --no-verify` skips the hook once. CI runs the same check over the
+whole tree (`make check-no-binaries`), so the hooks give a fast local signal and
+CI enforces it.
 
 Go 1.26+ and [`just`](https://github.com/casey/just) are required. The base
 conformance suite additionally needs Node.js 22+. The task runner is moving
