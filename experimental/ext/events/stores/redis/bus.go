@@ -18,8 +18,10 @@
 // LocalDeliver. For capability-shaped notifications (tools/list_changed
 // etc.), pass server.NewCapabilityBroadcastReceiver.
 //
-// The Publisher and Subscriber types remain exported for adopters who
-// need lower-level control, but the standard adoption path is Bus.
+// Bus runs on eventkit's Redis Bus (issue 1817), with the origin marker
+// in event.Meta so the wire shape matches Publisher and Subscriber.
+// Those two remain exported for adopters who need lower-level control,
+// but the standard adoption path is Bus.
 
 package redisstore
 
@@ -28,8 +30,11 @@ import (
 	"errors"
 	"fmt"
 
+	mcpcore "github.com/panyam/mcpkit/core"
 	"github.com/panyam/mcpkit/experimental/ext/events"
 	"github.com/panyam/mcpkit/server"
+
+	ekredis "github.com/panyam/eventkit/redis"
 )
 
 // EventMethodName is the JSON-RPC method name redisstore.Bus uses when
@@ -38,82 +43,100 @@ import (
 // receivers can switch on it without hard-coding the string.
 const EventMethodName = "notifications/events/event"
 
-// Bus bundles a Publisher (outbound) + Subscriber (inbound) against a
-// shared per-instance origin marker. Implements events.Emitter so it
-// can be wired into events.Config.Emitter directly.
+// Bus bundles publish and receive against a per-instance origin marker,
+// so a replica never hands its own events back to itself. Implements
+// events.Emitter so it can be wired into events.Config.Emitter directly.
 //
 // Concurrency: Emit is safe for concurrent calls. Subscribe / Run /
 // Close should be called from a single goroutine after construction
 // (typical pattern: Subscribe once, Run in a goroutine, Close on
 // shutdown).
 type Bus struct {
-	pub *Publisher
-	sub *Subscriber
+	bus *ekredis.Bus[events.Event]
 }
 
-// NewBus constructs a Bus wiring a Publisher + Subscriber against a
-// shared origin marker. The receiver is invoked once per cross-replica
-// event received (after self-publish filtering). Returns an error when
-// opts.Client is nil or the underlying Publisher / Subscriber
-// constructors fail.
+// NewBus constructs a Bus. The receiver is invoked once per event from
+// another replica. Returns an error when opts.Client or receiver is nil.
 //
-// The receiver's Receive is called with method = EventMethodName
-// and params = the decoded events.Event. Receivers implementing
-// domain-specific routing (events.YieldingSource via a thin adapter,
-// future ResourcesUpdatedRouter, etc.) type-assert params to their
-// expected shape.
+// The receiver's Receive is called with method = EventMethodName and
+// params = the decoded events.Event, with the origin marker removed
+// from Meta. When the event's Meta has a W3C traceparent, the ctx
+// passed to Receive carries that trace context (SEP-414).
 func NewBus(opts Options, receiver server.NotificationRelayReceiver) (*Bus, error) {
+	if opts.Client == nil {
+		return nil, errors.New("redisstore.NewBus: Options.Client is required")
+	}
 	if receiver == nil {
 		return nil, errors.New("redisstore.NewBus: receiver is required")
 	}
-	pub, err := NewPublisher(opts)
-	if err != nil {
-		return nil, fmt.Errorf("redisstore.NewBus: publisher: %w", err)
-	}
-	// Bus wires its own subscriber against the publisher's origin
-	// marker so self-publishes are dropped at the transport layer
-	// before the receiver sees them.
-	opts.SkipOriginID = pub.originID
-	sub, err := NewSubscriber(opts, func(ctx context.Context, event events.Event) error {
+	opts = eventsDefaults(opts)
+	handler := func(ctx context.Context, _ string, event events.Event) error {
+		if tc := mcpcore.ExtractTraceContext(event.Meta); !tc.IsZero() {
+			ctx = mcpcore.WithTraceContext(ctx, tc)
+		}
 		receiver.Receive(ctx, EventMethodName, event)
 		return nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("redisstore.NewBus: subscriber: %w", err)
 	}
-	return &Bus{pub: pub, sub: sub}, nil
+	bus, err := ekredis.NewBus(ekredis.Options{
+		Client: opts.Client,
+		Prefix: opts.ChannelPrefix,
+		Logger: opts.Logger,
+	}, ekredis.BusOptions[events.Event]{
+		Codec:  JSONCodec{},
+		Marker: metaOriginMarker{},
+	}, handler)
+	if err != nil {
+		return nil, fmt.Errorf("redisstore.NewBus: %w", err)
+	}
+	return &Bus{bus: bus}, nil
 }
 
-// Emit implements events.Emitter — publishes the event via the
-// internal Publisher. Origin marker handling is automatic.
+// Emit implements events.Emitter. It stamps the ctx's trace context on
+// event.Meta unless the caller set a traceparent, then publishes on the
+// event name's channel.
 func (b *Bus) Emit(ctx context.Context, event events.Event) error {
-	return b.pub.Emit(ctx, event)
+	event.Meta = injectTraceContext(ctx, event.Meta)
+	return b.bus.Publish(ctx, event.Name, event)
 }
 
-// Subscribe declares the channels the internal Subscriber listens on.
-// Calling Subscribe with the same name twice is a no-op for that name.
-// Add new channels at any time before or after Run.
+// Subscribe declares the event names the Bus listens on. Repeating a
+// name does nothing. Add names at any time before or after Run.
 func (b *Bus) Subscribe(ctx context.Context, eventNames ...string) error {
-	return b.sub.Subscribe(ctx, eventNames...)
+	return b.bus.Subscribe(ctx, eventNames...)
 }
 
-// Run starts the receive loop. Blocks until ctx is cancelled or the
-// underlying pubsub channel closes. Typical use:
+// Run starts the receive loop. Blocks until ctx is cancelled or Close
+// is called, and returns nil then. Typical use:
 //
 //	go bus.Run(ctx)
-//
-// Returns nil on clean shutdown; the underlying pubsub error
-// otherwise.
 func (b *Bus) Run(ctx context.Context) error {
-	return b.sub.Run(ctx)
+	return b.bus.Run(ctx)
 }
 
-// Close tears down the Subscriber's pubsub connection. Idempotent.
-// Does NOT close the underlying *redis.Client — adopter owns the
-// client's lifecycle.
+// Close tears down the pubsub connection. Idempotent. Does NOT close
+// the underlying *redis.Client; the adopter closes it.
 func (b *Bus) Close() error {
-	return b.sub.Close()
+	return b.bus.Close()
 }
 
-// Compile-time check: Bus satisfies events.Emitter.
-var _ events.Emitter = (*Bus)(nil)
+// metaOriginMarker keeps the Bus's origin marker in event.Meta under
+// originMetaKey, the same place Publisher puts it.
+type metaOriginMarker struct{}
+
+func (metaOriginMarker) Stamp(e events.Event, origin string) events.Event {
+	e.Meta = stampOriginIDOnMeta(e.Meta, origin)
+	return e
+}
+
+func (metaOriginMarker) Origin(e events.Event) string { return originIDFromMeta(e.Meta) }
+
+func (metaOriginMarker) Strip(e events.Event) events.Event {
+	e.Meta = stripOriginIDFromMeta(e.Meta)
+	return e
+}
+
+// Compile-time checks.
+var (
+	_ events.Emitter                     = (*Bus)(nil)
+	_ ekredis.OriginMarker[events.Event] = metaOriginMarker{}
+)
