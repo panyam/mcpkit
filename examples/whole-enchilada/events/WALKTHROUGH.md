@@ -219,7 +219,7 @@ make poller TENANT=A USERNAME=alice START_CURSOR=<N>
 
 ```bash
 docker exec mcpkit-postgres psql -U postgres -d events \
-  -c "SELECT source_name, min(cursor), count(*) FROM event_buffer GROUP BY source_name;"
+  -c "SELECT stream, min(convert_from(cursor, 'UTF8')::numeric) AS oldest, count(*) FROM mcpkit_event_log GROUP BY stream;"
 ```
 
 ### Phase 6 — Subscription quota enforcement

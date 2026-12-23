@@ -208,7 +208,7 @@ make poller TENANT=A USERNAME=alice START_CURSOR=<N>`).Default(),
 		).
 		VerbatimVariants("Run this in Admin",
 			demokit.MakeVariant("shell", "bash", `docker exec mcpkit-postgres psql -U postgres -d events \
-  -c "SELECT source_name, min(cursor), count(*) FROM event_buffer GROUP BY source_name;"`).Default(),
+  -c "SELECT stream, min(convert_from(cursor, 'UTF8')::numeric) AS oldest, count(*) FROM mcpkit_event_log GROUP BY stream;"`).Default(),
 		)
 
 	// -----------------------------------------------------------------
