@@ -90,6 +90,8 @@ github.com/panyam/demokit v0.0.36 h1:rL1okxAneUr/azY+zYddt53E+QhizSapNXDtHZ5+SG8
 github.com/panyam/demokit v0.0.36/go.mod h1:+ss2m59rPDmk3TVB3hf+NYcq7hwC1aB3Z75GQ2jebyk=
 github.com/panyam/demokit/notebook v0.0.36 h1:6WDTWZwTAJSv2YrO84EpjdosOsF5jZxstDArl8JbNyw=
 github.com/panyam/demokit/notebook v0.0.36/go.mod h1:412YG4kCp9K/VqrfAg6cJqaBhcRQOi0Jc81Nc75nf0k=
+github.com/panyam/eventkit v0.0.2 h1:uJzS75HxG34JpqvGFL+5SjiDqZSVzAFWlmm9zcSd8zk=
+github.com/panyam/eventkit v0.0.2/go.mod h1:yXP0ECwAG+RqpFqnGu9KslJ1S2bWhZJFzwJS2+RnmL4=
 github.com/panyam/gocurrent v0.1.5 h1:vTS/D8XWq3+tK8fo6ljufbXeiF+9bSMWS8VuIDUqT8c=
 github.com/panyam/gocurrent v0.1.5/go.mod h1:456+JKFMjKaVYkAk6zeqPE+5NYjnvgg9CwMLDcaXKS4=
 github.com/panyam/goutils v0.1.17 h1:zHyDnNJKnDNu8ph2GJkrmEwdGY7xTRSyGPJe2xD6fHA=

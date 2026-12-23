@@ -63,6 +63,7 @@ require (
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/panyam/demokit v0.0.36 // indirect
 	github.com/panyam/demokit/notebook v0.0.36 // indirect
+	github.com/panyam/eventkit v0.0.2 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
 	github.com/panyam/massrelay v0.3.14 // indirect
