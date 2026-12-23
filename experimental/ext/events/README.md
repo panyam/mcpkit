@@ -36,6 +36,10 @@ A cursored event's `cursor` orders it within its source; `events/poll` returns e
 | **Shared counter** | `WithCursorProvider(events.NewInt64IncrCursors(incr, ""))` | multiple replicas write one source. `incr` is any `Incrementer` (a Redis `INCR`, a SQL sequence, etc.); shared across replicas it is cross-replica + restart-safe. A ready-made Redis adapter can live in `stores/redis`. |
 | **Store-minted** | a buffer store that implements `CursorProvidingStore` (e.g. `gormstore.NewEventBufferStore(db, gormstore.WithProvideCursors())`) | you already share a durable buffer store. The store assigns the cursor from its own write sequence on `Append` — mcpkit mints nothing, one round trip. |
 
+The buffer stores run on [eventkit](https://github.com/panyam/eventkit)'s `Log`. To put the buffer
+on another eventkit backend, such as its Redis `Log`, wrap it with
+`events.NewLogEventBufferStore(log, mint)`.
+
 Precedence per source: an explicit `WithCursorProvider` wins; otherwise a cursor-providing store mints on write; otherwise `InProcessCursors`. Bring your own by implementing `events.CursorProvider` (`Next(ctx, source) (string, error)`, which must return a monotone base-10 integer).
 
 The default is unchanged: with no store and no provider, cursors count `1, 2, 3` per source exactly as before.
