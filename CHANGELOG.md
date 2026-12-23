@@ -7,6 +7,15 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.38] - 2026-12-22
+
+## Merged
+
+- #1815 docs/site: pass StaticFolders as a path and folder pair
+- #1814 Check for build artifacts with local-ci check-binaries
+
+Full notes: [docs/releases/v0.8.38.md](docs/releases/v0.8.38.md)
+
 ## [v0.8.36] - 2026-12-18
 
 ## Merged
