@@ -10,6 +10,7 @@ This is a **separate Go module**. The events library does not import GORM, so de
 |---|---|
 | `events.WebhookStore` | implemented |
 | `events.QuotaStore` | implemented |
+| `events.EventBufferStore` | implemented on eventkit's gorm `Log`, in tables `mcpkit_event_log` and `mcpkit_event_log_streams`. Run an `EventBufferEvictionSweeper` per replica to delete expired rows |
 | `events.SubscriptionIndexStore` | not implemented — closures captured by `Deliver func(Event)` are intrinsically per-replica; cross-replica routing is the [Emitter](../../emitter.go) seam's job, not the index's |
 | Cursor positions | not implemented — the server doesn't track per-subscription cursors today (the events module's design treats cursors as recoverable from the message store) |
 

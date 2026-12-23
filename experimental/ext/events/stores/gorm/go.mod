@@ -7,6 +7,7 @@ replace github.com/panyam/mcpkit => ../../../../..
 replace github.com/panyam/mcpkit/experimental/ext/events => ../..
 
 require (
+	github.com/panyam/eventkit/gorm v0.0.2
 	github.com/panyam/mcpkit/experimental/ext/events v0.8.38
 	github.com/stretchr/testify v1.12.1
 	gorm.io/driver/postgres v1.6.3
@@ -28,6 +29,7 @@ require (
 	github.com/jinzhu/inflection v1.0.0 // indirect
 	github.com/jinzhu/now v1.1.5 // indirect
 	github.com/mattn/go-sqlite3 v1.14.22 // indirect
+	github.com/panyam/eventkit v0.0.2 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
 	github.com/panyam/mcpkit v0.8.38 // indirect

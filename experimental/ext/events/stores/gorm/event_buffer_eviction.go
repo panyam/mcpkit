@@ -6,90 +6,54 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+
+	ekgorm "github.com/panyam/eventkit/gorm"
 )
 
-// EventBufferEvictionSweeper periodically drops expired rows from the
-// event_buffer table. Run one per replica — the DELETE is idempotent
-// and races between replicas are benign (the first to acquire the
-// row lock wins; the second's WHERE clause filters out the already-
-// deleted row).
+// EventBufferEvictionSweeper periodically deletes expired rows from the
+// EventBufferStore's table. Run one per replica. Two sweepers deleting
+// the same rows is harmless: the second DELETE finds nothing.
 //
-// Usage:
-//
-//	sw := gormstore.NewEventBufferEvictionSweeper(db, 60 * time.Second)
-//	ctx, cancel := context.WithCancel(context.Background())
-//	defer cancel()
+//	sw := gormstore.NewEventBufferEvictionSweeper(db, 60*time.Second)
 //	go sw.Run(ctx)
 //
-// Run blocks until ctx is cancelled. Each tick logs the number of
-// rows dropped (if any) via the configured Logger (default: log.Printf
-// with the [gormstore.eviction] prefix).
+// It wraps eventkit's gorm Sweeper (issue 1817).
 type EventBufferEvictionSweeper struct {
-	db       *gorm.DB
-	interval time.Duration
-	logf     func(format string, args ...any)
+	sw *ekgorm.Sweeper
 }
 
-// NewEventBufferEvictionSweeper constructs a sweeper that fires every
-// interval. Interval <=0 falls back to 60s — a balance between
-// freshness (storage doesn't grow unbounded) and cost (one DELETE per
-// minute per replica is negligible). Logger nil falls back to
-// log.Printf.
+// NewEventBufferEvictionSweeper returns a sweeper that fires every
+// interval. interval <= 0 means 60s. The default logger is log.Printf.
 func NewEventBufferEvictionSweeper(db *gorm.DB, interval time.Duration, opts ...EvictionOption) *EventBufferEvictionSweeper {
-	if interval <= 0 {
-		interval = 60 * time.Second
-	}
-	sw := &EventBufferEvictionSweeper{db: db, interval: interval, logf: log.Printf}
+	cfg := &evictionConfig{logf: log.Printf}
 	for _, o := range opts {
-		o(sw)
+		o(cfg)
 	}
-	return sw
+	return &EventBufferEvictionSweeper{sw: ekgorm.NewSweeper(db, ekgorm.SweeperOptions{
+		Table:    EventBufferTable,
+		Interval: interval,
+		Logger:   cfg.logf,
+	})}
+}
+
+type evictionConfig struct {
+	logf func(format string, args ...any)
 }
 
 // EvictionOption configures a sweeper.
-type EvictionOption func(*EventBufferEvictionSweeper)
+type EvictionOption func(*evictionConfig)
 
-// WithEvictionLogger wires a custom logger. Default is log.Printf.
+// WithEvictionLogger sets the logger. nil keeps log.Printf.
 func WithEvictionLogger(f func(format string, args ...any)) EvictionOption {
-	return func(s *EventBufferEvictionSweeper) {
+	return func(c *evictionConfig) {
 		if f != nil {
-			s.logf = f
+			c.logf = f
 		}
 	}
 }
 
-// Run blocks until ctx is cancelled. Fires the eviction sweep at the
-// configured interval. The sweep itself is a single DELETE WHERE
-// expires_at < NOW() — Postgres index on expires_at keeps it cheap.
-//
-// On ctx cancellation, Run returns nil. Returns the last error only
-// when the database is unrecoverable (closed connection, etc.); per-
-// tick transient errors are logged and the loop continues.
+// Run sweeps once at start, then every interval, until ctx ends. A
+// failed sweep is logged and the loop goes on. Run returns nil.
 func (s *EventBufferEvictionSweeper) Run(ctx context.Context) error {
-	tick := time.NewTicker(s.interval)
-	defer tick.Stop()
-	s.runOnce(ctx) // immediate eviction at start — don't wait the first interval
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-tick.C:
-			s.runOnce(ctx)
-		}
-	}
-}
-
-// runOnce executes one eviction sweep. Errors are logged; the caller
-// doesn't surface them so a transient hiccup doesn't kill the loop.
-func (s *EventBufferEvictionSweeper) runOnce(ctx context.Context) {
-	result := s.db.WithContext(ctx).
-		Where("expires_at < ?", time.Now()).
-		Delete(&eventBufferRow{})
-	if result.Error != nil {
-		s.logf("[gormstore.eviction] sweep failed: %v", result.Error)
-		return
-	}
-	if result.RowsAffected > 0 {
-		s.logf("[gormstore.eviction] evicted %d expired rows", result.RowsAffected)
-	}
+	return s.sw.Run(ctx)
 }
