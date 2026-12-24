@@ -29,6 +29,10 @@ CI runs on panyam/ci-actions' local-ci. `make ci` runs every CI group from
 Each job in `.github/workflows/test.yml` sets up tools and runs one
 `make ci-<group>`, so a laptop and GitHub run the same commands.
 
+The Go test count in a CI report leaves out modules that `tagged-modules` tests, such as the
+events stores. That step prints output only for a failure. So a new test there runs, and the count
+doesn't change.
+
 The pre-commit hook is worth installing. A bare `go build` in a module
 directory drops an executable named after that directory, with no extension,
 which `git add -A` then sweeps into a commit. Several of these accumulated
