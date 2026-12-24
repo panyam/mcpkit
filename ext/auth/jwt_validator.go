@@ -90,10 +90,8 @@ type JWTValidator struct {
 	// sensitive and none of which the caller wanted to touch.
 	ScopeExtractor func(claims map[string]any) []string
 
-	// recentClaims caches the most recently validated claims by token string.
-	// Used by Claims(r) to retrieve claims without re-parsing.
-	// A SyncMap is used for concurrent safety across requests.
-	recentClaims conc.SyncMap[string, *mcpcore.Claims]
+	// claims holds what Validate parsed, for Claims to return.
+	claims requestClaims
 
 	// CacheTTL enables a validated-token cache when > 0. Tokens validated
 	// within the TTL window return cached claims without re-verifying the
@@ -229,8 +227,9 @@ func NewJWTValidator(cfg JWTConfig) *JWTValidator {
 
 // Validate implements mcpcore.AuthValidator.
 // Extracts the Bearer token, validates signature/issuer/audience/expiry via oneauth,
-// checks required scopes, and stashes parsed claims for Claims() to read.
+// checks required scopes, and stores the parsed claims for Claims(r) to return.
 func (v *JWTValidator) Validate(r *http.Request) error {
+	v.claims.forget(r)
 	ctx := r.Context()
 
 	// Stamp the auth method on the active dispatch span before any
@@ -257,8 +256,7 @@ func (v *JWTValidator) Validate(r *http.Request) error {
 				if err := v.enforceBinding(r, scheme, token, cnfJKT(cached.claims.Extra)); err != nil {
 					return err
 				}
-				// Cache hit — stash claims for Claims() and return
-				v.recentClaims.Store(token, cached.claims)
+				v.claims.store(r, cached.claims)
 				v.stampClaimsAttrs(ctx, cached.claims, true)
 				return nil
 			}
@@ -378,9 +376,7 @@ func (v *JWTValidator) Validate(r *http.Request) error {
 	// true.
 	v.stampClaimsAttrs(ctx, claims, false)
 
-	// Cache claims by token so Claims(r) can retrieve them without re-parsing.
-	// This avoids the fragile *r = *r.WithContext(...) pattern.
-	v.recentClaims.Store(token, claims)
+	v.claims.store(r, claims)
 
 	// Store in TTL cache for subsequent requests with the same token.
 	if v.CacheTTL > 0 {
@@ -413,17 +409,12 @@ func hashToken(token string) string {
 	return hex.EncodeToString(h[:])
 }
 
-// Claims implements mcpmcpcore.ClaimsProvider.
-// Returns the claims parsed during the most recent Validate call for the same token.
+// Claims implements mcpcore.ClaimsProvider. It returns the claims from the last
+// Validate(r), or nil if that call failed or never ran. Pass the same
+// *http.Request to both. A copy, such as r.WithContext returns, has no claims
+// until it is validated too.
 func (v *JWTValidator) Claims(r *http.Request) *mcpcore.Claims {
-	_, token := v.credentials(r)
-	if token == "" {
-		return nil
-	}
-	if claims, ok := v.recentClaims.LoadAndDelete(token); ok {
-		return claims
-	}
-	return nil
+	return v.claims.load(r)
 }
 
 // jwksKeyFuncCtx returns a jwt.Keyfunc closure that resolves the

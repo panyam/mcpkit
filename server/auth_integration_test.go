@@ -4,7 +4,9 @@ import (
 	core "github.com/panyam/mcpkit/core"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 )
@@ -277,3 +279,26 @@ func TestAuthErrorWithWWWAuthenticate(t *testing.T) {
 // simpleTokenSource is a trivial core.TokenSource for testing.
 type simpleTokenSource struct{ token string }
 func (s *simpleTokenSource) Token() (string, error) { return s.token, nil }
+
+func TestCheckAuth_RefusesWhenAProviderReturnsNoClaims(t *testing.T) {
+	srv := NewServer(
+		core.ServerInfo{Name: "test", Version: "0.1.0"},
+		WithAuth(&testClaimsValidator{validToken: "good-token"}),
+	)
+	r := httptest.NewRequest("POST", "/", nil)
+	r.Header.Set("Authorization", "Bearer good-token")
+
+	claims, err := srv.CheckAuth(r)
+	if claims != nil {
+		t.Errorf("claims = %+v, want nil", claims)
+	}
+	var authErr *core.AuthError
+	if !errors.As(err, &authErr) {
+		t.Fatalf("err = %v, want *core.AuthError", err)
+	}
+	w := httptest.NewRecorder()
+	writeAuthError(w, err)
+	if w.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500", w.Code)
+	}
+}
