@@ -1796,7 +1796,12 @@ func (s *Server) notifyKeepaliveFailure(sessionID string, failures int) {
 
 // CheckAuth validates an HTTP request against the server's auth configuration.
 // Returns the authenticated claims (if the validator provides them) and any error.
-// Returns (nil, nil) if no auth is configured.
+// Returns (nil, nil) if no auth is configured, or if the validator accepts the
+// request and isn't a core.ClaimsProvider.
+//
+// Returns a 500 *core.AuthError if a core.ClaimsProvider accepts the request
+// and then returns nil claims. The handler can't tell such a caller from an
+// anonymous one, so the request must not reach it.
 func (s *Server) CheckAuth(r *http.Request) (*core.Claims, error) {
 	if s.options.authValidator == nil {
 		return nil, nil
@@ -1805,7 +1810,11 @@ func (s *Server) CheckAuth(r *http.Request) (*core.Claims, error) {
 		return nil, err
 	}
 	if cp, ok := s.options.authValidator.(core.ClaimsProvider); ok {
-		return cp.Claims(r), nil
+		claims := cp.Claims(r)
+		if claims == nil {
+			return nil, errNoClaims
+		}
+		return claims, nil
 	}
 	return nil, nil
 }
@@ -1886,6 +1895,8 @@ func (v *bearerTokenValidator) Validate(r *http.Request) error {
 	}
 	return nil
 }
+
+var errNoClaims = &core.AuthError{Code: http.StatusInternalServerError, Message: "auth validator returned no claims"}
 
 var errUnauthorized = &core.AuthError{Code: http.StatusUnauthorized, Message: "unauthorized"}
 
