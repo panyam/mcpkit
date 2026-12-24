@@ -13,9 +13,8 @@ Maintained by /checkpoint: one thread per branch, pruned when the branch merges.
 - Events (SEP-3415 Final): #1802 (heartbeat grant, `Mcp-Param`) and #1804 (retry caps and the retry control) merged 2026-12-17, and `make testconf-events` passes with no failures. Upstream conformance 521 is re-pinned to the ext-events Beta page and waits on Luca's re-review. In 541, the reconnect row's 3x rewrite (#1736) waits on KK's PR for `heartbeatMs` on the mock's `active`. The new client rows are conformance#636.
 - protogen moved to protokit (panyam/protokit#37) and is gone from mcpkit (#1809). `ext/protomcp` registers `protoc-gen-mcp` output on protokit v0.6.0, and its `Supports` declares elicitation and sampling for protokit's registration check (#1810). protogen's tickets now live in protokit (#59, #60, #61).
 - `origin/deps/sweep-2026-12` holds one minor-sweep commit (2026-12-01), with no PR, and supersedes `deps/sweep-2026-11`. Open a PR for it, or redo the sweep on main.
-- eventkit: #1818 and #1823 merged 2026-12-23, so the events buffer stores and both Buses run on eventkit v0.0.2. No release has them yet, since v0.8.38 is older. Next, release mcpkit. chakra's step (panyam/chakra#683) needs that release, and it's parked on its own trigger.
-- #1822 (P2, bug): two concurrent requests with one token can race in `ext/auth`, and one loses its claims. A tenant-scoped `events/poll` then skips a page. Decide whether it goes ahead of the missions.
-- This run: dropped #1821 (PR #1823 merged) and the closed missions #1701 and #1683, keeping their open follow-ups.
+- eventkit: the events buffer stores and both Buses run on eventkit v0.0.2 (#1818, #1823). v0.8.39 is the first release with them. chakra's step (panyam/chakra#683) needs that release, and it's parked on its own trigger.
+- This run: dropped #1822 (PR #1824 merged 2026-12-24).
 
 ## Across threads
 
