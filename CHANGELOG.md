@@ -7,6 +7,39 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.39] - 2026-12-24
+
+This patch fixes a race in `ext/auth`. It also moves the events buffer stores and both event Buses
+onto [eventkit](https://github.com/panyam/eventkit) v0.0.2.
+
+### Upgrade notes
+
+- **Custom auth validators.** `Server.CheckAuth` now returns a 500 when a validator implements
+  `core.ClaimsProvider`, accepts a request, and then returns nil claims. If your validator lets
+  anonymous callers in this way, return a `core.Claims` for them, or list the method in
+  `WithPublicMethods`. The validators in `ext/auth` need no change.
+- **Events on gorm.** The buffer store now uses the tables `mcpkit_event_log` and
+  `mcpkit_event_log_streams`. Nothing reads the old `event_buffer` table, so pollers don't see
+  events buffered before the upgrade. You can drop that table.
+- **Event cursors.** The buffer stores accept only base-10 integer cursors. `Poll` returns an error
+  for any other cursor, where the old in-memory store compared them as strings.
+
+### Fixed
+
+- ext/auth: `JWTValidator` and `IntrospectionValidator` keep claims per request. They kept them per
+  token before, so concurrent requests with the same token could lose their claims (PR 1824).
+- server: `CheckAuth` refuses a request when its validator accepts it but returns no claims (PR 1824).
+- events: the in-memory Bus passes trace context to its peers, as the Redis Bus does (PR 1823).
+
+### Changed
+
+- events: the in-memory and gorm buffer stores and the Redis Bus run on eventkit. The new
+  `events.LogEventBufferStore` wraps any eventkit `Log` (PR 1818).
+- events: the in-memory Bus runs on eventkit's `MemoryBus` (PR 1823).
+- ci: panyam/ci-actions 0.6.3 (PR 1819).
+
+Full notes: [docs/releases/v0.8.39.md](docs/releases/v0.8.39.md)
+
 ## [v0.8.38] - 2026-12-22
 
 ## Merged
