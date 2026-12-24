@@ -124,7 +124,9 @@ MCP wire type into chakra's agent layer. So the payload-agnostic parts moved to
   stores cursor n as `eventkit.EncodeUint64(n)`, a 20-digit zero-padded string, and turns it back
   into n on the way out. Clients see the same cursors as before.
 - The Log reads at or after a cursor. Poll drops the entries at its own cursor, so Poll still
-  returns strictly later events.
+  returns strictly later events. The Log's `Truncated` also counts the entry at the cursor, so Poll
+  checks again from n+1. Otherwise a caught-up poller gets `truncated: true` on every poll once a
+  quiet source's buffer expires.
 - Minted cursors count 1, 2, 3 per source on every backend.
 - mcpkit keeps its cursor providers in `cursor.go`. eventkit v0.0.1 had them, and v0.0.2 dropped them.
 - `redisstore.Bus` runs on `ekredis.Bus` with an `OriginMarker` that keeps the marker in `_meta`.

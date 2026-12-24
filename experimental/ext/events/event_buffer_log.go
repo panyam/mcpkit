@@ -3,6 +3,7 @@ package events
 import (
 	"context"
 	"fmt"
+	"math"
 	"strconv"
 
 	"github.com/panyam/eventkit"
@@ -61,7 +62,9 @@ func (s *LogEventBufferStore) Append(ctx context.Context, req AppendEventRequest
 // Poll implements EventBufferStore. The Log reads at or after a cursor,
 // so Poll drops the entries at req.Cursor itself. NextCursor is the last
 // returned event's cursor, or the source's Latest when nothing matched,
-// or req.Cursor when the source is empty.
+// or req.Cursor when the source is empty. Truncated means an event after
+// req.Cursor is gone, so a reader that saw every removed event isn't told
+// to resync.
 func (s *LogEventBufferStore) Poll(ctx context.Context, req PollEventsRequest) (PollEventsResponse, error) {
 	from, err := toLogCursor(req.Cursor)
 	if err != nil {
@@ -81,7 +84,13 @@ func (s *LogEventBufferStore) Poll(ctx context.Context, req PollEventsRequest) (
 		}
 		entries = kept
 	}
-	out := PollEventsResponse{Events: eventsOf(entries), NextCursor: req.Cursor, Truncated: resp.Truncated}
+	truncated := resp.Truncated
+	if truncated {
+		if truncated, err = s.truncatedAfter(ctx, req.SourceName, from); err != nil {
+			return PollEventsResponse{}, err
+		}
+	}
+	out := PollEventsResponse{Events: eventsOf(entries), NextCursor: req.Cursor, Truncated: truncated}
 	if n := len(out.Events); n > 0 {
 		out.NextCursor = *out.Events[n-1].Cursor
 		return out, nil
@@ -94,6 +103,21 @@ func (s *LogEventBufferStore) Poll(ctx context.Context, req PollEventsRequest) (
 		out.NextCursor = fromLogCursor(latest.Cursor)
 	}
 	return out, nil
+}
+
+// truncatedAfter reports whether the Log removed anything past from. The
+// Log's own Truncated also counts the entry at from, and the reader has
+// already seen that one.
+func (s *LogEventBufferStore) truncatedAfter(ctx context.Context, source, from string) (bool, error) {
+	n, err := eventkit.DecodeUint64(from)
+	if err != nil {
+		return false, err
+	}
+	if n == math.MaxUint64 {
+		return false, nil
+	}
+	resp, err := s.log.Read(ctx, eventkit.ReadRequest{Stream: source, From: eventkit.EncodeUint64(n + 1), Limit: 1})
+	return resp.Truncated, err
 }
 
 // Latest implements EventBufferStore.
