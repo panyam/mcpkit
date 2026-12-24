@@ -1,0 +1,5 @@
+# pnpm 12 stops `pnpm install` with ERR_PNPM_IGNORED_BUILDS unless esbuild's
+# install script is approved here. esbuild arrives via vite, and its
+# postinstall puts the platform binary in place.
+allowBuilds:
+  esbuild: true
