@@ -30,7 +30,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	mcpcore "github.com/panyam/mcpkit/core"
@@ -49,24 +48,13 @@ type IssRoutingIntrospectionValidator struct {
 	// and are matched against the realm parsed out of the inbound JWT's
 	// iss claim.
 	byRealm map[string]*auth.IntrospectionValidator
-
-	// recentChild stashes "which child accepted this token" so the
-	// subsequent Claims(r) lookup can route to the right child's
-	// Claims handoff without re-deriving the realm. One-shot per
-	// request — same LoadAndDelete pattern ext/auth's
-	// IntrospectionValidator uses.
-	mu          sync.Mutex
-	recentChild map[string]*auth.IntrospectionValidator
 }
 
 // NewIssRoutingIntrospectionValidator builds a router over the given
 // realm→child map. The map MUST contain at least one entry — an empty
 // map produces a wrapper that rejects every request.
 func NewIssRoutingIntrospectionValidator(byRealm map[string]*auth.IntrospectionValidator) *IssRoutingIntrospectionValidator {
-	return &IssRoutingIntrospectionValidator{
-		byRealm:     byRealm,
-		recentChild: make(map[string]*auth.IntrospectionValidator),
-	}
+	return &IssRoutingIntrospectionValidator{byRealm: byRealm}
 }
 
 // Validate implements mcpcore.AuthValidator. Parses iss out of the
@@ -75,60 +63,48 @@ func NewIssRoutingIntrospectionValidator(byRealm map[string]*auth.IntrospectionV
 // the token isn't a JWT, the iss has no /realms/ segment, or no child
 // is registered for the derived realm.
 func (v *IssRoutingIntrospectionValidator) Validate(r *http.Request) error {
-	const prefix = "Bearer "
-	header := r.Header.Get("Authorization")
-	if !strings.HasPrefix(header, prefix) {
-		return &mcpcore.AuthError{
+	child, err := v.childFor(r)
+	if err != nil {
+		return err
+	}
+	return child.Validate(r)
+}
+
+// Claims implements mcpcore.ClaimsProvider. It asks the child that
+// Validate used, since the same token always routes to the same child.
+func (v *IssRoutingIntrospectionValidator) Claims(r *http.Request) *mcpcore.Claims {
+	child, err := v.childFor(r)
+	if err != nil {
+		return nil
+	}
+	return child.Claims(r)
+}
+
+// childFor picks the validator for the realm in r's bearer token. Its
+// error is a 401 *mcpcore.AuthError.
+func (v *IssRoutingIntrospectionValidator) childFor(r *http.Request) (*auth.IntrospectionValidator, error) {
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok {
+		return nil, &mcpcore.AuthError{
 			Code:    http.StatusUnauthorized,
 			Message: "missing or invalid Authorization header",
 		}
 	}
-	token := header[len(prefix):]
 	realm, err := realmFromJWT(token)
 	if err != nil {
-		return &mcpcore.AuthError{
+		return nil, &mcpcore.AuthError{
 			Code:    http.StatusUnauthorized,
 			Message: "could not route token: " + err.Error(),
 		}
 	}
 	child, ok := v.byRealm[realm]
 	if !ok {
-		return &mcpcore.AuthError{
+		return nil, &mcpcore.AuthError{
 			Code:    http.StatusUnauthorized,
 			Message: "no realm registered for token iss (realm=" + realm + ")",
 		}
 	}
-	if err := child.Validate(r); err != nil {
-		return err
-	}
-	v.mu.Lock()
-	v.recentChild[token] = child
-	v.mu.Unlock()
-	return nil
-}
-
-// Claims implements mcpcore.ClaimsProvider by routing to whichever
-// child accepted the token during the matching Validate call. Returns
-// nil when no Validate has succeeded for this token in the current
-// per-request window (matches ext/auth's one-shot LoadAndDelete
-// semantics).
-func (v *IssRoutingIntrospectionValidator) Claims(r *http.Request) *mcpcore.Claims {
-	const prefix = "Bearer "
-	header := r.Header.Get("Authorization")
-	if !strings.HasPrefix(header, prefix) {
-		return nil
-	}
-	token := header[len(prefix):]
-	v.mu.Lock()
-	child, ok := v.recentChild[token]
-	if ok {
-		delete(v.recentChild, token)
-	}
-	v.mu.Unlock()
-	if !ok {
-		return nil
-	}
-	return child.Claims(r)
+	return child, nil
 }
 
 // realmConfig captures the env-driven configuration the iss-routing
