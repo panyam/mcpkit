@@ -7,6 +7,44 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.8.40] - 2026-12-24
+
+This patch lets `IntrospectionValidator` check who a token was issued for. **Set the new `Audience`
+field if you use `NewIntrospectionValidator`.** Without it, your server accepts any active token from
+your authorization server, including one for a different API.
+
+### Upgrade notes
+
+- **Servers on `NewIntrospectionValidator`.** Upgrading alone changes nothing, because the checks are
+  off while the fields are empty. Set both:
+
+  ```go
+  auth.NewIntrospectionValidator(auth.IntrospectionConfig{
+  	// ...
+  	Issuer:   "https://auth.example.com",
+  	Audience: "https://mcp.example.com",
+  })
+  ```
+
+  First check that your authorization server puts the audience in its tokens. Keycloak needs an
+  audience mapper on each client.
+- **Custom clients on the whole-enchilada demo's Keycloak.** They need an audience mapper for
+  `mcp-event-server` now. The demo's README has the steps.
+
+### Added
+
+- ext/auth: `IntrospectionConfig` has `Issuer` and `Audience`. A token with another value, or none,
+  gets a 401 (PR 1826).
+
+### Changed
+
+- examples: the whole-enchilada event server requires its realm's issuer and its own audience
+  (PR 1826).
+- deps: npm updates for the rooms page client and the `ext/ui` assets (PR 1820).
+- examples: `pnpm install` works in `examples/apps/react` on pnpm 12 (PR 1825).
+
+Full notes: [docs/releases/v0.8.40.md](docs/releases/v0.8.40.md)
+
 ## [v0.8.39] - 2026-12-24
 
 This patch fixes a race in `ext/auth`. It also moves the events buffer stores and both event Buses
