@@ -3,7 +3,9 @@ package auth
 import (
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -43,6 +45,8 @@ import (
 //	    IntrospectionURL: "https://auth.example.com/oauth/introspect",
 //	    ClientID:         "mcp-resource-server",
 //	    ClientSecret:     os.Getenv("OAUTH_CLIENT_SECRET"),
+//	    Issuer:           "https://auth.example.com",
+//	    Audience:         "https://mcp.example.com",
 //	    CacheTTL:         30 * time.Second,
 //	})
 //	srv := mcp.NewServer(info, mcp.WithAuth(validator))
@@ -88,6 +92,21 @@ type IntrospectionConfig struct {
 	// (client_secret_basic). Both required.
 	ClientID     string
 	ClientSecret string
+
+	// Issuer is the expected "iss" of a token. Validate returns 401 when
+	// the introspection response has another issuer or none. Empty means
+	// no issuer check.
+	Issuer string
+
+	// Audience is the expected "aud" of a token: this MCP server's
+	// canonical URI (RFC 8707), or whatever identifier the authorization
+	// server puts there. Validate returns 401 when the introspection
+	// response has other audiences or none.
+	//
+	// Set it in production. Empty means no audience check, and then the
+	// server accepts any active token from the authorization server,
+	// including one issued for a different API.
+	Audience string
 
 	// HTTPClient overrides the HTTP client used for introspection
 	// requests. Nil means http.DefaultClient. Set this when a deployment
@@ -149,14 +168,14 @@ func NewIntrospectionValidator(cfg IntrospectionConfig) *IntrospectionValidator 
 
 // Validate implements mcpcore.AuthValidator. Extracts the bearer
 // token, calls the introspection endpoint via oneauth (honors the
-// configured CacheTTL), maps the response into core.Claims using
-// IntrospectionConfig.TenantMapper, and checks RequiredScopes. Stores
-// the claims for Claims(r) to return.
+// configured CacheTTL), checks the configured Issuer and Audience, maps
+// the response into core.Claims using IntrospectionConfig.TenantMapper,
+// and checks RequiredScopes. Stores the claims for Claims(r) to return.
 //
 // Error semantics mirror JWTValidator: 401 + WWW-Authenticate for
 // every authentication failure (missing header, inactive token,
-// network error, missing subject); 403 + scope-hint for insufficient
-// scope.
+// network error, wrong issuer or audience, missing subject); 403 +
+// scope-hint for insufficient scope.
 func (v *IntrospectionValidator) Validate(r *http.Request) error {
 	v.claims.forget(r)
 	const prefix = "Bearer "
@@ -172,6 +191,18 @@ func (v *IntrospectionValidator) Validate(r *http.Request) error {
 	}
 	if !result.Active {
 		return v.unauthorized("token is not active")
+	}
+
+	// RFC 7662 §4 tells the authorization server to check that the caller may
+	// use the token, but some report every live token as active. Keycloak
+	// 26.0 does. So compare iss and aud here too, as exact strings like
+	// JWTValidator (RFC 9068 §2.2, RFC 8707).
+	if v.cfg.Issuer != "" && result.Iss != v.cfg.Issuer {
+		return v.unauthorized("invalid issuer")
+	}
+	audience := audienceSlice(result.Aud)
+	if v.cfg.Audience != "" && !slices.Contains(audience, v.cfg.Audience) {
+		return v.unauthorized(fmt.Sprintf("invalid audience: expected %q", v.cfg.Audience))
 	}
 
 	tenant, subject := v.cfg.TenantMapper(result)
@@ -201,11 +232,9 @@ func (v *IntrospectionValidator) Validate(r *http.Request) error {
 		Subject:   subject,
 		Tenant:    tenant,
 		Issuer:    result.Iss,
+		Audience:  audience,
 		SessionID: sid,
 		Scopes:    scopes,
-	}
-	if result.Aud != nil {
-		claims.Audience = audienceSlice(result.Aud)
 	}
 	if result.ClientID != "" || result.Jti != "" {
 		claims.Extra = map[string]any{}

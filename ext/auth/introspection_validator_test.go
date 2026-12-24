@@ -189,6 +189,77 @@ func TestIntrospectionValidator_CacheHitAvoidsRoundTrip(t *testing.T) {
 	}
 }
 
+func TestIntrospectionValidator_ExpectedIssuerAndAudience(t *testing.T) {
+	const iss, aud = "https://as.test", "https://mcp.test"
+	for _, tc := range []struct {
+		name               string
+		wantIss, wantAud   string
+		tokenIss, tokenAud any
+		refused            string // substring of the 401's message; empty means accepted
+	}{
+		{"both match", iss, aud, iss, aud, ""},
+		{"audience is one of a list", iss, aud, iss, []string{"https://billing.test", aud}, ""},
+		{"other audience", iss, aud, iss, "https://billing.test", "audience"},
+		{"list of other audiences", iss, aud, iss, []string{"https://billing.test", "account"}, "audience"},
+		{"audience differs by a trailing slash", iss, aud, iss, aud + "/", "audience"},
+		{"no audience", iss, aud, iss, nil, "audience"},
+		{"empty audience list", iss, aud, iss, []string{}, "audience"},
+		{"audience has the wrong type", iss, aud, iss, 42, "audience"},
+		{"other issuer", iss, aud, "https://other-as.test", aud, "issuer"},
+		{"no issuer", iss, aud, nil, aud, "issuer"},
+		{"only the audience is checked", "", aud, "https://other-as.test", aud, ""},
+		{"only the issuer is checked", iss, "", iss, "https://billing.test", ""},
+		{"neither is checked", "", "", "https://other-as.test", "https://billing.test", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response := map[string]any{"active": true, "sub": "alice"}
+			if tc.tokenIss != nil {
+				response["iss"] = tc.tokenIss
+			}
+			if tc.tokenAud != nil {
+				response["aud"] = tc.tokenAud
+			}
+			fake, asURL := newFakeAS(t, response)
+			v := NewIntrospectionValidator(IntrospectionConfig{
+				IntrospectionURL: asURL,
+				ClientID:         "c",
+				ClientSecret:     "s",
+				Issuer:           tc.wantIss,
+				Audience:         tc.wantAud,
+				CacheTTL:         time.Minute,
+			})
+
+			// The second call answers from the introspection cache.
+			for _, from := range []string{"endpoint", "cache"} {
+				r := newAuthedRequest("token")
+				err := v.Validate(r)
+				if tc.refused == "" {
+					if err != nil || v.Claims(r) == nil {
+						t.Fatalf("%s: Validate = %v, Claims = %v; want accepted", from, err, v.Claims(r))
+					}
+					continue
+				}
+				authErr, ok := err.(*mcpcore.AuthError)
+				if !ok || authErr.Code != http.StatusUnauthorized {
+					t.Fatalf("%s: Validate = %v, want a 401 AuthError", from, err)
+				}
+				if !strings.Contains(authErr.Message, tc.refused) {
+					t.Errorf("%s: message = %q, want it to mention %q", from, authErr.Message, tc.refused)
+				}
+				if !strings.Contains(authErr.WWWAuthenticate, "Bearer") {
+					t.Errorf("%s: WWWAuthenticate = %q (no Bearer scheme)", from, authErr.WWWAuthenticate)
+				}
+				if v.Claims(r) != nil {
+					t.Errorf("%s: a refused request has claims", from)
+				}
+			}
+			if got := fake.calls.Load(); got != 1 {
+				t.Errorf("introspection calls = %d, want 1", got)
+			}
+		})
+	}
+}
+
 func TestIntrospectionValidator_CustomMapperOverride(t *testing.T) {
 	_, asURL := newFakeAS(t, map[string]any{
 		"active":   true,
