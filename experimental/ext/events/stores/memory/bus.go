@@ -29,9 +29,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"sync/atomic"
 
 	"github.com/panyam/eventkit"
+	mcpcore "github.com/panyam/mcpkit/core"
 	"github.com/panyam/mcpkit/experimental/ext/events"
 	"github.com/panyam/mcpkit/server"
 )
@@ -79,7 +81,9 @@ type Bus struct {
 
 // NewBus attaches a new Bus to the Hub. The receiver is invoked once
 // per event from another Bus, with method = EventMethodName and params
-// = the events.Event. Returns an error when hub or receiver is nil.
+// = the events.Event. When the event's Meta has a W3C traceparent, the
+// ctx passed to Receive has that trace context (SEP-414), as with
+// redisstore.Bus. Returns an error when hub or receiver is nil.
 func NewBus(hub *Hub, receiver server.NotificationRelayReceiver) (*Bus, error) {
 	if hub == nil {
 		return nil, errors.New("memorystore.NewBus: hub is required")
@@ -88,6 +92,9 @@ func NewBus(hub *Hub, receiver server.NotificationRelayReceiver) (*Bus, error) {
 		return nil, errors.New("memorystore.NewBus: receiver is required")
 	}
 	handler := func(ctx context.Context, _ string, event events.Event) error {
+		if tc := mcpcore.ExtractTraceContext(event.Meta); !tc.IsZero() {
+			ctx = mcpcore.WithTraceContext(ctx, tc)
+		}
 		receiver.Receive(ctx, EventMethodName, event)
 		return nil
 	}
@@ -99,12 +106,31 @@ func NewBus(hub *Hub, receiver server.NotificationRelayReceiver) (*Bus, error) {
 }
 
 // Emit implements events.Emitter. It queues the event on every other
-// Bus attached to the Hub and never waits for a receiver.
+// Bus attached to the Hub and never waits for a receiver. It stamps the
+// ctx's trace context on event.Meta unless the caller set a traceparent.
 func (b *Bus) Emit(ctx context.Context, event events.Event) error {
 	if b.hub.closed.Load() {
 		return nil
 	}
+	event.Meta = injectTraceContext(ctx, event.Meta)
 	return b.bus.Publish(ctx, event.Name, event)
+}
+
+// injectTraceContext returns meta with ctx's trace context added. It
+// copies meta first, because the caller still holds the original map.
+// redisstore has the same function, unexported, in its own module.
+func injectTraceContext(ctx context.Context, meta map[string]any) map[string]any {
+	tc := mcpcore.TraceContextFromContext(ctx)
+	if tc.IsZero() {
+		return meta
+	}
+	if _, callerSet := meta[mcpcore.MetaKeyTraceparent]; callerSet {
+		return meta
+	}
+	cp := make(map[string]any, len(meta)+2)
+	maps.Copy(cp, meta)
+	mcpcore.InjectTraceContext(cp, tc)
+	return cp
 }
 
 // Subscribe declares the event names this Bus listens to. Repeating a

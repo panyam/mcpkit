@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	mcpcore "github.com/panyam/mcpkit/core"
 	"github.com/panyam/mcpkit/experimental/ext/events"
 	memorystore "github.com/panyam/mcpkit/experimental/ext/events/stores/memory"
 	"github.com/stretchr/testify/assert"
@@ -17,13 +18,15 @@ type captureReceiver struct {
 	mu      sync.Mutex
 	methods []string
 	got     []events.Event
+	traces  []mcpcore.TraceContext
 }
 
-func (c *captureReceiver) Receive(_ context.Context, method string, params any) {
+func (c *captureReceiver) Receive(ctx context.Context, method string, params any) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.methods = append(c.methods, method)
 	c.got = append(c.got, params.(events.Event))
+	c.traces = append(c.traces, mcpcore.TraceContextFromContext(ctx))
 }
 
 func (c *captureReceiver) ids() []string {
@@ -135,4 +138,57 @@ func TestHub_CloseStopsDelivery(t *testing.T) {
 	go b.Run(t.Context())
 	waitForIDs(t, rb, "before")
 	assert.Never(t, func() bool { return len(rb.ids()) > 1 }, 50*time.Millisecond, 5*time.Millisecond)
+}
+
+const (
+	ctxTraceparent    = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+	callerTraceparent = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+)
+
+func TestBus_TraceContext(t *testing.T) {
+	traced := mcpcore.WithTraceContext(t.Context(), mcpcore.TraceContext{Traceparent: ctxTraceparent, Tracestate: "v=1"})
+	for _, tc := range []struct {
+		name      string
+		ctx       context.Context
+		meta      map[string]any
+		wantMeta  map[string]any
+		wantTrace mcpcore.TraceContext
+	}{
+		{
+			name: "from the emitter's ctx",
+			ctx:  traced,
+			meta: map[string]any{"k": "v"},
+			wantMeta: map[string]any{
+				"k":                        "v",
+				mcpcore.MetaKeyTraceparent: ctxTraceparent,
+				mcpcore.MetaKeyTracestate:  "v=1",
+			},
+			wantTrace: mcpcore.TraceContext{Traceparent: ctxTraceparent, Tracestate: "v=1"},
+		},
+		{
+			name:      "a traceparent already in Meta wins",
+			ctx:       traced,
+			meta:      map[string]any{mcpcore.MetaKeyTraceparent: callerTraceparent},
+			wantMeta:  map[string]any{mcpcore.MetaKeyTraceparent: callerTraceparent},
+			wantTrace: mcpcore.TraceContext{Traceparent: callerTraceparent},
+		},
+		{name: "no trace leaves Meta nil", ctx: t.Context()},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			hub := memorystore.NewHub()
+			a, _ := newTestBus(t, hub)
+			b, rb := newTestBus(t, hub, "chat.message")
+			go b.Run(t.Context())
+
+			before := len(tc.meta)
+			ev := sample("chat.message", "1")
+			ev.Meta = tc.meta
+			require.NoError(t, a.Emit(tc.ctx, ev))
+			waitForIDs(t, rb, "1")
+
+			assert.Equal(t, tc.wantMeta, rb.got[0].Meta)
+			assert.Equal(t, tc.wantTrace, rb.traces[0])
+			assert.Len(t, tc.meta, before, "Emit must not write to the caller's Meta")
+		})
+	}
 }
