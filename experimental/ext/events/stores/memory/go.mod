@@ -8,6 +8,7 @@ replace (
 )
 
 require (
+	github.com/panyam/eventkit v0.0.2
 	github.com/panyam/mcpkit v0.8.38
 	github.com/panyam/mcpkit/experimental/ext/events v0.8.38
 	github.com/stretchr/testify v1.12.1
@@ -20,7 +21,6 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
 	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4 // indirect
 	github.com/invopop/jsonschema v0.14.0 // indirect
-	github.com/panyam/eventkit v0.0.2 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
 	github.com/panyam/oneauth v0.4.1 // indirect
