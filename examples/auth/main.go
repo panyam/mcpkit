@@ -442,7 +442,7 @@ resp, _ := http.DefaultClient.Do(req) // resp.StatusCode == 403`),
 
 	demo.Section("Where each pattern lives in the code",
 		"- Public methods: `server.WithPublicMethods(...)`",
-		"- JWT/JWKS validation: `auth.NewJWTValidator(JWTConfig{JWKSURL: ...})` - `ext/auth/jwt_validator.go`",
+		"- JWT/JWKS validation: `auth.NewJWTValidator(JWTConfig{JWKSURL: ..., Audience: ...})` - `ext/auth/jwt_validator.go`",
 		"- Per-tool scopes: `core.ToolDef.RequiredScopes` + `auth.NewToolScopeMiddleware(reg)` - `ext/auth/scope_middleware.go`",
 		"- Session binding: enforced in `server/streamable_transport.go` (verifyPrincipal); subject is captured at session creation",
 	)

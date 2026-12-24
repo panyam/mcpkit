@@ -26,7 +26,7 @@ or `scp` (array, Okta/Azure/Entra).
 
 ## Run
 
-Against Keycloak (audience unset):
+Against Keycloak (its test realm puts no `aud` in tokens, so leave `-audience` out):
 
 ```bash
 go run ./examples/auth/step-up -issuer http://localhost:8180/realms/mcpkit-test
@@ -43,7 +43,8 @@ go run ./examples/auth/step-up -issuer "$OKTA_ISSUER" -audience api://default
 
 Flags: `-addr` (default `:3021`), `-issuer` (defaults to the local Keycloak realm
 `http://localhost:8180/realms/mcpkit-test`; override via `-issuer` or `$MCP_ISSUER`),
-`-audience` (default empty = not validated; Okta needs `api://default`).
+`-audience` (Okta needs `api://default`). Without `-audience`, the example sets `AllowAnyAudience`
+and accepts tokens issued for any API. Always set an audience on a real server.
 
 ## Driving the conformance scenario
 
