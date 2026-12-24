@@ -128,6 +128,12 @@ func openPostgres(t *testing.T, dsn string) *gorm.DB {
 	if err := db.Exec("TRUNCATE TABLE webhooks, quota_counters").Error; err != nil {
 		t.Fatalf("postgres truncate: %v", err)
 	}
+	// Drop the buffer tables, which NewEventBufferStore creates. A stream
+	// row left from an earlier run remembers its highest removed cursor,
+	// and Poll would report Truncated for it.
+	if err := db.Migrator().DropTable(EventBufferTable, EventBufferTable+"_streams"); err != nil {
+		t.Fatalf("postgres drop buffer tables: %v", err)
+	}
 	t.Cleanup(func() {
 		sqlDB, _ := db.DB()
 		_ = sqlDB.Close()
