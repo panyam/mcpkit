@@ -246,7 +246,6 @@ IDs the inject endpoint accepted. A few things give false results:
 - A killed replica never releases its subscription counts. After a few kills the cap refuses new
   polls and streams with `-32025`. Run `make clear-all` between runs.
 - An event's expiry is set when it's written. A shorter `POSTGRES_BUFFER_TTL` changes only new events.
-- Give each concurrent poller its own user. Two pollers with one token can lose a page (#1822).
 
 ### Why HTTPSource (the third source pattern)
 
