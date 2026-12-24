@@ -14,7 +14,8 @@ Maintained by /checkpoint: one thread per branch, pruned when the branch merges.
 - protogen moved to protokit (panyam/protokit#37) and is gone from mcpkit (#1809). `ext/protomcp` registers `protoc-gen-mcp` output on protokit v0.6.0, and its `Supports` declares elicitation and sampling for protokit's registration check (#1810). protogen's tickets now live in protokit (#59, #60, #61).
 - `origin/deps/sweep-2026-12` holds one minor-sweep commit (2026-12-01), with no PR, and supersedes `deps/sweep-2026-11`. Open a PR for it, or redo the sweep on main.
 - eventkit: the events buffer stores and both Buses run on eventkit v0.0.2 (#1818, #1823). v0.8.39 is the first release with them. chakra's step (panyam/chakra#683) needs that release, and it's parked on its own trigger.
-- This run: merged PR #1826 (issuer and audience checks in `IntrospectionValidator`, 2026-12-24). It left nothing open.
+- #1828 (P2, off-mission): decide whether v0.9.0 requires `Audience` in `JWTValidator` and `IntrospectionValidator`. The options are in the issue.
+- This run: merged PR #1827 (scope-bypass regression test, 2026-12-24).
 
 ## Across threads
 
