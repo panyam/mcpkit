@@ -306,10 +306,6 @@ func buildBCLHandlers(webhooks *events.WebhookRegistry) map[string]*extauth.Back
 	if raw == "" {
 		return nil
 	}
-	issuerBase := os.Getenv("OAUTH_ISSUER_BASE")
-	if issuerBase == "" {
-		issuerBase = "http://localhost:8180"
-	}
 	audience := os.Getenv("OAUTH_CLIENT_ID")
 	if audience == "" {
 		return nil
@@ -325,7 +321,7 @@ func buildBCLHandlers(webhooks *events.WebhookRegistry) map[string]*extauth.Back
 		// just swap the protocol suffix).
 		jwksURL := strings.Replace(introspectURL, "/token/introspect", "/certs", 1)
 		h, err := extauth.NewBackChannelLogoutHandler(extauth.BackChannelLogoutConfig{
-			Issuer:   issuerBase + "/realms/" + realm,
+			Issuer:   issuerBase() + "/realms/" + realm,
 			Audience: audience,
 			JWKSURL:  jwksURL,
 		})
@@ -358,6 +354,15 @@ func buildBCLHandlers(webhooks *events.WebhookRegistry) map[string]*extauth.Back
 	return out
 }
 
+// issuerBase returns the public scheme://host:port of the AS, as it
+// appears in the iss of its tokens. It defaults to the demo's Keycloak.
+func issuerBase() string {
+	if base := os.Getenv("OAUTH_ISSUER_BASE"); base != "" {
+		return base
+	}
+	return "http://localhost:8180"
+}
+
 // tryEnableIntrospection wires an iss-routing IntrospectionValidator
 // when OAUTH_INTROSPECTION_URLS is set, otherwise returns nil so the
 // caller falls back to the next posture in the chain. Recognized env
@@ -378,6 +383,9 @@ func buildBCLHandlers(webhooks *events.WebhookRegistry) map[string]*extauth.Back
 //	                         ID is registered in every realm in the
 //	                         demo; production deployments may need
 //	                         per-realm IDs (file an issue if needed).
+//	                         Tokens must have this ID in their aud.
+//	OAUTH_ISSUER_BASE        Optional. See buildBCLHandlers. Tokens
+//	                         must have a matching iss.
 //	OAUTH_CLIENT_SECRET      REQUIRED. Same as above — shared across
 //	                         realms for demo simplicity.
 //	OAUTH_CACHE_TTL          Optional duration. Default 30s. Set to 0
@@ -401,6 +409,7 @@ func tryEnableIntrospection() *IssRoutingIntrospectionValidator {
 	}
 	return buildIssRoutingValidator(realmConfig{
 		URLs:         strings.Split(raw, ","),
+		IssuerBase:   issuerBase(),
 		ClientID:     os.Getenv("OAUTH_CLIENT_ID"),
 		ClientSecret: os.Getenv("OAUTH_CLIENT_SECRET"),
 		CacheTTL:     cacheTTL,
