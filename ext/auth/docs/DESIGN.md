@@ -476,9 +476,9 @@ when you touch a spec-mandated site, cite the clause inline.
 | S3 | Implement at least one PRM discovery: WWW-Authenticate header OR well-known URI | Phase 2 | Both: `JWTValidator` returns WWW-Authenticate, `MountAuth` serves well-known |
 | S4 | SHOULD include `scope` in WWW-Authenticate header | Phase 2 | `WWWAuth401(url, scopes...)` |
 | S5 | Validate access tokens per OAuth 2.1 Section 5.2 | Done | `JWTValidator` uses `jwt.Parse` with JWKS keyfunc for kid-based key lookup |
-| S6 | MUST validate tokens were issued specifically for this server (audience per RFC 8707) | Phase 2 | oneauth `JWTAudience` field + `matchesAudience` (array-aware) |
+| S6 | MUST validate tokens were issued specifically for this server (audience per RFC 8707) | Phase 2 | `JWTConfig.Audience` and `IntrospectionConfig.Audience` (array-aware). Leaving either empty turns the check off |
 | S7 | Invalid/expired tokens → HTTP 401 | Done | `CheckAuth` + `writeAuthError` |
-| S8 | MUST NOT accept or transit tokens from other issuers | Phase 2 | Issuer check in `JWTValidator` |
+| S8 | MUST NOT accept or transit tokens from other issuers | Phase 2 | `JWTConfig.Issuer` and `IntrospectionConfig.Issuer`. Leaving either empty turns the check off |
 | S9 | MUST NOT pass through client tokens to upstream services | N/A | Application responsibility |
 | S10 | Insufficient scope → HTTP 403 with `error="insufficient_scope"` | Phase 2 | `RequireScope` returns `AuthError{Code:403, WWWAuthenticate: WWWAuth403(...)}` |
 | S11 | 403 SHOULD include `scope`, `resource_metadata`, `error_description` | Phase 2 | `WWWAuth403` builder |
