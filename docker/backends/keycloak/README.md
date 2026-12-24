@@ -41,9 +41,10 @@ If you want to point your own MCP client at the demo's Keycloak:
 3. Set client type to OpenID Connect, client ID to whatever you want.
 4. Enable **Service Accounts**, **Standard Flow**, **Direct Access Grants** as needed.
 5. **Save**, then **Credentials** tab → copy the generated secret.
-6. Configure your client with `client_id`, `client_secret`, and the AS URL `http://localhost:8180/realms/<realm>/`.
+6. Open the client's **Client scopes** tab → `<client-id>-dedicated` → **Add mapper** → **By configuration** → **Audience**. Set **Included Client Audience** to `mcp-event-server`, and turn on **Add to access token**.
+7. Configure your client with `client_id`, `client_secret`, and the AS URL `http://localhost:8180/realms/<realm>/`.
 
-The event-server's introspection validator already accepts any token issued by either of the two realms, so your custom client's tokens work end-to-end with no further configuration on the resource-server side.
+The event-server accepts a token from any of the demo realms if its `aud` includes `mcp-event-server`. It returns 401 for a token without that audience. Step 6 adds it, and the demo's own clients already have the mapper.
 
 ## Bring your own AS (JWT mode)
 

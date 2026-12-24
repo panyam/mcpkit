@@ -110,8 +110,13 @@ func (v *IssRoutingIntrospectionValidator) childFor(r *http.Request) (*auth.Intr
 // realmConfig captures the env-driven configuration the iss-routing
 // validator wraps: a list of Keycloak introspection URLs plus shared
 // client credentials. Each URL produces one keyed child.
+//
+// Each child expects tokens with iss = IssuerBase + "/realms/" + <realm>
+// and an aud that includes ClientID. The demo realms add that audience
+// with a Keycloak audience mapper.
 type realmConfig struct {
 	URLs         []string
+	IssuerBase   string
 	ClientID     string
 	ClientSecret string
 	CacheTTL     time.Duration
@@ -139,6 +144,8 @@ func buildIssRoutingValidator(cfg realmConfig) *IssRoutingIntrospectionValidator
 			IntrospectionURL: url,
 			ClientID:         cfg.ClientID,
 			ClientSecret:     cfg.ClientSecret,
+			Issuer:           cfg.IssuerBase + "/realms/" + realm,
+			Audience:         cfg.ClientID,
 			CacheTTL:         cfg.CacheTTL,
 		})
 	}

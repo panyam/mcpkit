@@ -171,8 +171,9 @@ Two paths, depending on whether you want to use the demo's Keycloak or your own 
 1. <http://localhost:8180/admin/> (admin / admin) → realm `asgard` → **Clients** → **Create**.
 2. Type **OpenID Connect**, give it a client ID, enable Service Accounts / Standard Flow / Direct Access Grants as you need.
 3. **Save**, then **Credentials** tab → copy the generated secret.
-4. From your client, acquire a token against `http://localhost:8180/realms/asgard/protocol/openid-connect/token` using whichever OAuth flow fits your client (client_credentials, auth code, etc.).
-5. Send `Authorization: Bearer <token>` when calling `http://localhost:9090/mcp`. The event-server's `MultiRealmIntrospectionValidator` already accepts any token issued by any of the three realms — no further server-side configuration.
+4. **Client scopes** tab → `<client-id>-dedicated` → **Add mapper** → **By configuration** → **Audience**. Set **Included Client Audience** to `mcp-event-server`, and turn on **Add to access token**. The event-server returns 401 for a token without this audience.
+5. From your client, acquire a token against `http://localhost:8180/realms/asgard/protocol/openid-connect/token` using whichever OAuth flow fits your client (client_credentials, auth code, etc.).
+6. Send `Authorization: Bearer <token>` when calling `http://localhost:9090/mcp`. The event-server accepts tokens from all three realms, so it needs no further configuration.
 
 ### Bring your own IdP (JWT mode)
 
