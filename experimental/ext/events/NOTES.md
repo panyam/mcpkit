@@ -112,7 +112,7 @@ r.noExpiryFailureGCWindow`. `DefaultNoExpiryFailureGCWindow = 72h`; the demo ove
 
 ---
 
-## The buffer store and the Redis Bus run on eventkit (#1817)
+## The buffer store and both Buses run on eventkit (#1817, #1821)
 
 chakra needed the same cursored log for a session's events. Importing this package would have put an
 MCP wire type into chakra's agent layer. So the payload-agnostic parts moved to
@@ -132,6 +132,11 @@ MCP wire type into chakra's agent layer. So the payload-agnostic parts moved to
 - `redisstore.Bus` runs on `ekredis.Bus` with an `OriginMarker` that keeps the marker in `_meta`.
   The wire shape didn't change, so replicas on the old and new code interoperate during a rollout.
   `bus_test.go` pins it.
+- `memorystore.Bus` wraps `eventkit.MemoryBus`. It needs no `OriginMarker`, because eventkit keeps the
+  origin beside the event and nothing is serialized. eventkit's `Hub` has no `Close`, so our `Hub`
+  keeps a closed flag, and Emit checks it.
+- We kept the root `stores/redis` module. It holds `CapabilityBus`, and servers use that to send
+  `tools/list_changed` to their other replicas. `CapabilityBus` doesn't depend on events.
 - The gorm store moved to tables `mcpkit_event_log` and `mcpkit_event_log_streams`. The old
   `event_buffer` table had another schema, and nothing reads it now. Its rows expired within the
   buffer TTL, so drop it after upgrading.

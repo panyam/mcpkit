@@ -362,7 +362,7 @@ flowchart LR
     Note["Each Bus drops messages tagged<br/>with its own origin marker"]
 ```
 
-Test-only, the same shape as `redisstore.Bus` but using goroutines + channels in the same process. Lets the events SDK be exercised in multi-replica mode without standing up Redis.
+Test-only, the same shape as `redisstore.Bus` but using goroutines + channels in the same process. It wraps eventkit's `MemoryBus`, and passes trace context to the peer as `redisstore.Bus` does. Lets the events SDK be exercised in multi-replica mode without standing up Redis.
 
 ## Per-surface end-to-end flows
 
@@ -927,7 +927,7 @@ Adopters never see origin markers. Transport adapters handle them internally:
 |---|---|
 | `redisstore.Bus` (events) | `event.Meta[_mcpkit_redisstore_origin]`, stripped before deliver |
 | `redisstore.CapabilityBus` (notifications) | JSON envelope `{"origin": "..."}`, never seen by receiver |
-| `memorystore.Bus` (test) | per-frame `origin` field, never seen by receiver |
+| `memorystore.Bus` (test) | beside the event in eventkit's `MemoryBus` queue, never seen by receiver |
 | Your custom transport | wherever your wire format puts it; never on receiver-facing params |
 
 If you're writing a custom transport, follow this rule. Adopters who depend on origin markers leaking into receiver code create coupling that breaks when transports change.

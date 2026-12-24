@@ -3,7 +3,8 @@
 // memorystore.Bus implements events.Emitter + the Subscribe / Run /
 // Close lifecycle exactly like redisstore.Bus, but uses a shared
 // in-process Hub instead of Redis pubsub. Used for multi-replica
-// tests of mcpkit's events surface without standing up Redis.
+// tests of mcpkit's events surface without standing up Redis. The Bus
+// and Hub wrap eventkit's MemoryBus and Hub (issue 1821).
 //
 // Typical test wiring:
 //
@@ -26,12 +27,13 @@ package memorystore
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"sync"
+	"maps"
+	"sync/atomic"
 
+	"github.com/panyam/eventkit"
+	mcpcore "github.com/panyam/mcpkit/core"
 	"github.com/panyam/mcpkit/experimental/ext/events"
 	"github.com/panyam/mcpkit/server"
 )
@@ -41,100 +43,47 @@ import (
 // cross-replica event delivery.
 const EventMethodName = "notifications/events/event"
 
-// Hub is the shared rendezvous point Buses attached to it publish
-// through. All Buses sharing a Hub receive each other's publishes;
-// each Bus's own origin marker drops self-deliveries before the
-// receiver fires.
+// Hub connects the Buses of one simulated cluster. Each Bus on a Hub
+// receives what the others emit, and never its own events.
 //
-// Hubs are safe for concurrent attachment + publish. Detach happens
-// automatically on Bus.Close.
+// Hubs are safe for concurrent use. Bus.Close detaches a Bus.
 type Hub struct {
-	mu      sync.RWMutex
-	buses   map[string]*Bus // originID → bus
-	closed  bool
+	hub    *eventkit.Hub[events.Event]
+	closed atomic.Bool
 }
 
 // NewHub constructs an empty Hub. Hubs are cheap; create one per
 // test cluster.
 func NewHub() *Hub {
-	return &Hub{buses: map[string]*Bus{}}
+	return &Hub{hub: eventkit.NewHub[events.Event]()}
 }
 
-// attach registers a Bus with the Hub. The Hub fans every publish to
-// every attached Bus's incoming queue.
-func (h *Hub) attach(b *Bus) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.closed {
-		return
-	}
-	h.buses[b.originID] = b
-}
-
-// detach removes a Bus from the Hub. Called by Bus.Close.
-func (h *Hub) detach(originID string) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	delete(h.buses, originID)
-}
-
-// publish fans the event to every attached Bus, including the
-// publisher itself. Each Bus's receive loop drops messages whose
-// origin matches its own ID (self-publish dedup).
-func (h *Hub) publish(event events.Event, originID string) {
-	h.mu.RLock()
-	targets := make([]*Bus, 0, len(h.buses))
-	for _, b := range h.buses {
-		targets = append(targets, b)
-	}
-	h.mu.RUnlock()
-	for _, b := range targets {
-		select {
-		case b.incoming <- incomingFrame{event: event, origin: originID}:
-		default:
-			// Drop on slow consumer — tests provision ample buffer
-			// and a drop here is a real signal that the receiver
-			// is overloaded or stuck.
-		}
-	}
-}
-
-// Close marks the Hub closed and detaches all buses. Idempotent.
-// Safe to call concurrently with attach / publish.
+// Close stops delivery between the Hub's Buses. An Emit after Close
+// reaches nobody and returns nil. Events already queued on a Bus are
+// still delivered. Each Bus's Run keeps going until its own ctx ends or
+// its Close is called. Idempotent.
 func (h *Hub) Close() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	h.closed = true
-	h.buses = map[string]*Bus{}
+	h.closed.Store(true)
 }
 
 // Bus is the per-replica adapter. Implements events.Emitter so it
 // can be wired directly as cfg.Emitter, and provides Subscribe / Run
 // / Close lifecycle methods mirroring redisstore.Bus.
 //
-// Each Bus carries a per-instance random origin ID; messages it
-// publishes to the shared Hub are tagged with this ID, and its own
-// receive loop drops messages carrying the same ID before invoking
-// the receiver.
+// Each Bus queues up to 1024 events. Past that, events to it are
+// dropped, so a slow receiver never blocks an emitter. The origin
+// marker travels beside the event rather than in its Meta, because
+// nothing here is serialized.
 type Bus struct {
-	hub      *Hub
-	originID string
-	receiver server.NotificationRelayReceiver
-
-	mu       sync.Mutex
-	channels map[string]struct{} // event names this bus listens to
-	incoming chan incomingFrame
-	closed   bool
-	closeCh  chan struct{}
+	hub *Hub
+	bus *eventkit.MemoryBus[events.Event]
 }
 
-type incomingFrame struct {
-	event  events.Event
-	origin string
-}
-
-// NewBus attaches a new Bus to the Hub. Returns an error when hub or
-// receiver is nil.
+// NewBus attaches a new Bus to the Hub. The receiver is invoked once
+// per event from another Bus, with method = EventMethodName and params
+// = the events.Event. When the event's Meta has a W3C traceparent, the
+// ctx passed to Receive has that trace context (SEP-414), as with
+// redisstore.Bus. Returns an error when hub or receiver is nil.
 func NewBus(hub *Hub, receiver server.NotificationRelayReceiver) (*Bus, error) {
 	if hub == nil {
 		return nil, errors.New("memorystore.NewBus: hub is required")
@@ -142,83 +91,65 @@ func NewBus(hub *Hub, receiver server.NotificationRelayReceiver) (*Bus, error) {
 	if receiver == nil {
 		return nil, errors.New("memorystore.NewBus: receiver is required")
 	}
-	var idBuf [16]byte
-	if _, err := rand.Read(idBuf[:]); err != nil {
-		return nil, fmt.Errorf("memorystore.NewBus: origin id: %w", err)
+	handler := func(ctx context.Context, _ string, event events.Event) error {
+		if tc := mcpcore.ExtractTraceContext(event.Meta); !tc.IsZero() {
+			ctx = mcpcore.WithTraceContext(ctx, tc)
+		}
+		receiver.Receive(ctx, EventMethodName, event)
+		return nil
 	}
-	b := &Bus{
-		hub:      hub,
-		originID: hex.EncodeToString(idBuf[:]),
-		receiver: receiver,
-		channels: map[string]struct{}{},
-		incoming: make(chan incomingFrame, 1024),
-		closeCh:  make(chan struct{}),
+	bus, err := eventkit.NewMemoryBus(hub.hub, handler)
+	if err != nil {
+		return nil, fmt.Errorf("memorystore.NewBus: %w", err)
 	}
-	hub.attach(b)
-	return b, nil
+	return &Bus{hub: hub, bus: bus}, nil
 }
 
-// Emit implements events.Emitter — publishes the event via the
-// shared Hub. Origin marker handling is automatic.
-func (b *Bus) Emit(_ context.Context, event events.Event) error {
-	b.hub.publish(event, b.originID)
-	return nil
+// Emit implements events.Emitter. It queues the event on every other
+// Bus attached to the Hub and never waits for a receiver. It stamps the
+// ctx's trace context on event.Meta unless the caller set a traceparent.
+func (b *Bus) Emit(ctx context.Context, event events.Event) error {
+	if b.hub.closed.Load() {
+		return nil
+	}
+	event.Meta = injectTraceContext(ctx, event.Meta)
+	return b.bus.Publish(ctx, event.Name, event)
 }
 
-// Subscribe declares the event names this Bus listens to. Calling
-// Subscribe with a name already declared is a no-op.
-func (b *Bus) Subscribe(_ context.Context, eventNames ...string) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.closed {
-		return errors.New("memorystore.Bus: subscribe on closed bus")
+// injectTraceContext returns meta with ctx's trace context added. It
+// copies meta first, because the caller still holds the original map.
+// redisstore has the same function, unexported, in its own module.
+func injectTraceContext(ctx context.Context, meta map[string]any) map[string]any {
+	tc := mcpcore.TraceContextFromContext(ctx)
+	if tc.IsZero() {
+		return meta
 	}
-	for _, n := range eventNames {
-		b.channels[n] = struct{}{}
+	if _, callerSet := meta[mcpcore.MetaKeyTraceparent]; callerSet {
+		return meta
 	}
-	return nil
+	cp := make(map[string]any, len(meta)+2)
+	maps.Copy(cp, meta)
+	mcpcore.InjectTraceContext(cp, tc)
+	return cp
+}
+
+// Subscribe declares the event names this Bus listens to. Repeating a
+// name does nothing. Add names at any time before or after Run. On a
+// closed Bus it returns eventkit.ErrBusClosed.
+func (b *Bus) Subscribe(ctx context.Context, eventNames ...string) error {
+	return b.bus.Subscribe(ctx, eventNames...)
 }
 
 // Run starts the receive loop. Blocks until ctx is cancelled or
 // Close is called. Returns nil on clean shutdown.
 func (b *Bus) Run(ctx context.Context) error {
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-b.closeCh:
-			return nil
-		case f, ok := <-b.incoming:
-			if !ok {
-				return nil
-			}
-			if f.origin == b.originID {
-				continue
-			}
-			b.mu.Lock()
-			_, subscribed := b.channels[f.event.Name]
-			b.mu.Unlock()
-			if !subscribed {
-				continue
-			}
-			b.receiver.Receive(ctx, EventMethodName, f.event)
-		}
-	}
+	return b.bus.Run(ctx)
 }
 
 // Close detaches the Bus from its Hub and signals the receive loop
 // to exit. Idempotent.
 func (b *Bus) Close() error {
-	b.mu.Lock()
-	if b.closed {
-		b.mu.Unlock()
-		return nil
-	}
-	b.closed = true
-	b.mu.Unlock()
-	b.hub.detach(b.originID)
-	close(b.closeCh)
-	return nil
+	return b.bus.Close()
 }
 
 // Compile-time check: Bus satisfies events.Emitter.
