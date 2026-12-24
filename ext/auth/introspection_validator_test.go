@@ -214,8 +214,8 @@ func TestIntrospectionValidator_CustomMapperOverride(t *testing.T) {
 		t.Fatalf("Validate: %v", err)
 	}
 	claims := v.Claims(newAuthedRequest("any-token"))
-	// Claims may be nil because LoadAndDelete already popped — fetch via the same request.
-	// Re-validate to repopulate the recentClaims slot for the assertion request.
+	// That request was never validated, so it has no claims. Validate and read
+	// the claims on one request.
 	r := newAuthedRequest("any-token")
 	if err := v.Validate(r); err != nil {
 		t.Fatalf("re-validate: %v", err)

@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	conc "github.com/panyam/gocurrent"
 	mcpcore "github.com/panyam/mcpkit/core"
 	"github.com/panyam/oneauth/apiauth"
 )
@@ -51,14 +50,9 @@ type IntrospectionValidator struct {
 	v   *apiauth.IntrospectionValidator
 	cfg IntrospectionConfig
 
-	// recentClaims caches the most recently validated claims by raw
-	// token string so Claims(r) can return them without a second
-	// introspection round trip. Mirrors JWTValidator.recentClaims —
-	// the entry is popped by Claims() (LoadAndDelete), so this is
-	// effectively a one-shot per-request handoff. Persistent caching
-	// is the introspection wire layer's job (cfg.CacheTTL), not
-	// mcpkit's.
-	recentClaims conc.SyncMap[string, *mcpcore.Claims]
+	// claims holds what Validate mapped, for Claims to return. Caching
+	// across requests is the introspection layer's job (cfg.CacheTTL).
+	claims requestClaims
 }
 
 // TenantMapper extracts (tenant, subject) from an introspection
@@ -156,14 +150,15 @@ func NewIntrospectionValidator(cfg IntrospectionConfig) *IntrospectionValidator 
 // Validate implements mcpcore.AuthValidator. Extracts the bearer
 // token, calls the introspection endpoint via oneauth (honors the
 // configured CacheTTL), maps the response into core.Claims using
-// IntrospectionConfig.TenantMapper, and checks RequiredScopes. Stashes
-// the claims for Claims(r) to retrieve on the same request.
+// IntrospectionConfig.TenantMapper, and checks RequiredScopes. Stores
+// the claims for Claims(r) to return.
 //
 // Error semantics mirror JWTValidator: 401 + WWW-Authenticate for
 // every authentication failure (missing header, inactive token,
 // network error, missing subject); 403 + scope-hint for insufficient
 // scope.
 func (v *IntrospectionValidator) Validate(r *http.Request) error {
+	v.claims.forget(r)
 	const prefix = "Bearer "
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, prefix) {
@@ -222,27 +217,15 @@ func (v *IntrospectionValidator) Validate(r *http.Request) error {
 		}
 	}
 
-	v.recentClaims.Store(token, claims)
+	v.claims.store(r, claims)
 	return nil
 }
 
-// Claims implements mcpcore.ClaimsProvider. Returns the claims that
-// the most recent Validate(r) call stashed for the same bearer token,
-// or nil if there is no such record. Like JWTValidator.Claims, this is
-// a one-shot read: LoadAndDelete drops the entry so the next
-// per-request lookup misses (the validator's recentClaims is not a
-// persistent cache — that's the introspection layer's job).
+// Claims implements mcpcore.ClaimsProvider. It returns the claims from the last
+// Validate(r), or nil if that call failed or never ran. Pass the same
+// *http.Request to both, as with JWTValidator.Claims.
 func (v *IntrospectionValidator) Claims(r *http.Request) *mcpcore.Claims {
-	const prefix = "Bearer "
-	authHeader := r.Header.Get("Authorization")
-	if !strings.HasPrefix(authHeader, prefix) {
-		return nil
-	}
-	token := authHeader[len(prefix):]
-	if claims, ok := v.recentClaims.LoadAndDelete(token); ok {
-		return claims
-	}
-	return nil
+	return v.claims.load(r)
 }
 
 // unauthorized returns a 401 AuthError with a WWW-Authenticate header
