@@ -234,6 +234,7 @@ func TestIntrospectionValidator_ExpectedIssuerAndAudience(t *testing.T) {
 				ClientSecret:     "s",
 				Issuer:           tc.wantIss,
 				Audience:         tc.wantAud,
+				AllowAnyAudience: tc.wantAud == "",
 				CacheTTL:         time.Minute,
 			})
 

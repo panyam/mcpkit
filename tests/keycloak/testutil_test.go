@@ -135,7 +135,7 @@ func NewMCPTestEnv(t *testing.T, extraOpts ...server.Option) *MCPTestEnv {
 	validator := auth.NewJWTValidator(auth.JWTConfig{
 		JWKSURL:             cfg.JWKSURI,
 		Issuer:              cfg.Issuer,
-		Audience:            "", // Keycloak doesn't set aud by default for client_credentials
+		AllowAnyAudience:    true, // Keycloak doesn't set aud by default for client_credentials
 		ResourceMetadataURL: ts.URL + "/.well-known/oauth-protected-resource/mcp",
 		AllScopes:           []string{scopeToolsRead, scopeToolsCall, scopeAdminWrite},
 	})
