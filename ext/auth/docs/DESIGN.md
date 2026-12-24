@@ -106,6 +106,14 @@ sequenceDiagram
     Note over T: Tool handler can call:<br/>mcpkit.AuthClaims(ctx)<br/>mcpkit.HasScope(ctx, "admin:write")<br/>auth.RequireScope(ctx, "admin:write")
 ```
 
+`JWTValidator` and `IntrospectionValidator` keep the claims between `Validate(r)` and `Claims(r)` in
+an entry keyed by the `*http.Request`. The key is a weak pointer, so the entry goes when the request
+is garbage collected. Keying by token doesn't work: two requests with one token share the entry, and
+one of them loses its claims (#1822). A wrapper must pass the same `*http.Request` to both calls.
+`r.WithContext` returns a copy, and the copy has no claims.
+
+`CheckAuth` answers 500 when `Claims(r)` returns nil after `Validate(r)` accepted the request.
+
 ### Flow B: Auth failure with WWW-Authenticate (401)
 
 ```mermaid

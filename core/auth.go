@@ -82,6 +82,14 @@ type Claims struct {
 //
 // Validators that only perform pass/fail checks (like bearerTokenValidator)
 // do not need to implement this interface.
+//
+// Claims gets the same *http.Request that Validate accepted. Many requests can
+// have the same token at once, so a validator that keeps claims between the
+// two calls must key them by the request and never by the token.
+//
+// Don't return nil for a request that Validate accepted. The server refuses
+// such a request with a 500, because the handler would have no identity to
+// check. For an anonymous caller, return a Claims that says so.
 type ClaimsProvider interface {
 	Claims(r *http.Request) *Claims
 }
