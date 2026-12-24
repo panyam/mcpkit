@@ -61,6 +61,7 @@ func TestIntrospectionValidator_ActiveToken_RealmFromIssuer(t *testing.T) {
 		IntrospectionURL: asURL,
 		ClientID:         "client",
 		ClientSecret:     "secret",
+		Audience:         "mcp-events",
 	})
 
 	r := newAuthedRequest("token-abc")
@@ -98,6 +99,7 @@ func TestIntrospectionValidator_InactiveToken(t *testing.T) {
 		IntrospectionURL: asURL,
 		ClientID:         "c",
 		ClientSecret:     "s",
+		Audience:         "https://mcp.test",
 	})
 
 	err := v.Validate(newAuthedRequest("revoked-token"))
@@ -121,6 +123,7 @@ func TestIntrospectionValidator_MissingAuthHeader(t *testing.T) {
 		IntrospectionURL: "http://unused",
 		ClientID:         "c",
 		ClientSecret:     "s",
+		Audience:         "https://mcp.test",
 	})
 	r := httptest.NewRequest("POST", "/", nil)
 	if err := v.Validate(r); err == nil {
@@ -131,6 +134,7 @@ func TestIntrospectionValidator_MissingAuthHeader(t *testing.T) {
 func TestIntrospectionValidator_MissingSubject(t *testing.T) {
 	_, asURL := newFakeAS(t, map[string]any{
 		"active": true,
+		"aud":    "https://mcp.test",
 		"iss":    "https://kc.example.test/realms/x",
 		// no "sub" — the AS shouldn't do this, but if it does we
 		// must reject rather than stamp an empty principal.
@@ -139,6 +143,7 @@ func TestIntrospectionValidator_MissingSubject(t *testing.T) {
 		IntrospectionURL: asURL,
 		ClientID:         "c",
 		ClientSecret:     "s",
+		Audience:         "https://mcp.test",
 	})
 	err := v.Validate(newAuthedRequest("subjectless-token"))
 	if err == nil {
@@ -151,6 +156,7 @@ func TestIntrospectionValidator_NetworkFailure(t *testing.T) {
 		IntrospectionURL: "http://127.0.0.1:1", // refused
 		ClientID:         "c",
 		ClientSecret:     "s",
+		Audience:         "https://mcp.test",
 	})
 	err := v.Validate(newAuthedRequest("any-token"))
 	if err == nil {
@@ -165,6 +171,7 @@ func TestIntrospectionValidator_NetworkFailure(t *testing.T) {
 func TestIntrospectionValidator_CacheHitAvoidsRoundTrip(t *testing.T) {
 	fake, asURL := newFakeAS(t, map[string]any{
 		"active": true,
+		"aud":    "https://mcp.test",
 		"sub":    "alice",
 		"iss":    "https://kc.example.test/realms/t",
 	})
@@ -173,6 +180,7 @@ func TestIntrospectionValidator_CacheHitAvoidsRoundTrip(t *testing.T) {
 		IntrospectionURL: asURL,
 		ClientID:         "c",
 		ClientSecret:     "s",
+		Audience:         "https://mcp.test",
 		CacheTTL:         time.Second,
 	})
 
@@ -263,6 +271,7 @@ func TestIntrospectionValidator_ExpectedIssuerAndAudience(t *testing.T) {
 func TestIntrospectionValidator_CustomMapperOverride(t *testing.T) {
 	_, asURL := newFakeAS(t, map[string]any{
 		"active":   true,
+		"aud":      "https://mcp.test",
 		"sub":      "alice",
 		"iss":      "https://generic-as.example.test/", // no /realms/ — default mapper would yield tenant=""
 		"username": "alice@org-x",
@@ -272,6 +281,7 @@ func TestIntrospectionValidator_CustomMapperOverride(t *testing.T) {
 		IntrospectionURL: asURL,
 		ClientID:         "c",
 		ClientSecret:     "s",
+		Audience:         "https://mcp.test",
 		// Custom mapper: derive tenant from a hardcoded value
 		// regardless of the response. Mirrors how a deployment with a
 		// custom "organization" claim would slot in once oneauth
@@ -309,6 +319,7 @@ func TestIntrospectionValidator_CustomMapperOverride(t *testing.T) {
 func TestIntrospectionValidator_InsufficientScope(t *testing.T) {
 	_, asURL := newFakeAS(t, map[string]any{
 		"active": true,
+		"aud":    "https://mcp.test",
 		"sub":    "alice",
 		"iss":    "https://kc.example.test/realms/t",
 		"scope":  "read",
@@ -317,6 +328,7 @@ func TestIntrospectionValidator_InsufficientScope(t *testing.T) {
 		IntrospectionURL: asURL,
 		ClientID:         "c",
 		ClientSecret:     "s",
+		Audience:         "https://mcp.test",
 		RequiredScopes:   []string{"read", "write"},
 	})
 
