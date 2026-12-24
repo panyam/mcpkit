@@ -46,11 +46,11 @@ func WithBufferTTL(ttl time.Duration) Option {
 	}
 }
 
-// WithProvideCursors makes the store assign cursors on write from its
-// database sequence (the sequence_no autoincrement), advertising the
+// WithProvideCursors makes the store assign cursors on write from a
+// per-source counter in its streams table, advertising the
 // CursorProvidingStore capability (issue 833). A YieldingSource wired to
-// this store then leaves Event.Cursor nil and the store stamps a
-// globally-monotone cursor on Append — so N replicas writing the same
+// this store then leaves Event.Cursor nil and the store stamps a cursor
+// that rises across every replica on Append — so N replicas writing the same
 // source get gap-free, collision-free cursors without a shared in-process
 // counter or Redis.
 //

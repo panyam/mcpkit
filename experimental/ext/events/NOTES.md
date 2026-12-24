@@ -112,6 +112,36 @@ r.noExpiryFailureGCWindow`. `DefaultNoExpiryFailureGCWindow = 72h`; the demo ove
 
 ---
 
+## The buffer store and the Redis Bus run on eventkit (#1817)
+
+chakra needed the same cursored log for a session's events. Importing this package would have put an
+MCP wire type into chakra's agent layer. So the payload-agnostic parts moved to
+[panyam/eventkit](https://github.com/panyam/eventkit), and this package adapts them.
+
+- `LogEventBufferStore` maps `EventBufferStore` onto any `eventkit.Log[Event]`. A source name is
+  the stream name. `InMemoryEventBufferStore` and the gorm store both wrap one.
+- eventkit v0.0.2 compares cursors as bytes, and mcpkit cursors are base-10 integers. The adapter
+  stores cursor n as `eventkit.EncodeUint64(n)`, a 20-digit zero-padded string, and turns it back
+  into n on the way out. Clients see the same cursors as before.
+- The Log reads at or after a cursor. Poll drops the entries at its own cursor, so Poll still
+  returns strictly later events. The Log's `Truncated` also counts the entry at the cursor, so Poll
+  checks again from n+1. Otherwise a caught-up poller gets `truncated: true` on every poll once a
+  quiet source's buffer expires.
+- Minted cursors count 1, 2, 3 per source on every backend.
+- mcpkit keeps its cursor providers in `cursor.go`. eventkit v0.0.1 had them, and v0.0.2 dropped them.
+- `redisstore.Bus` runs on `ekredis.Bus` with an `OriginMarker` that keeps the marker in `_meta`.
+  The wire shape didn't change, so replicas on the old and new code interoperate during a rollout.
+  `bus_test.go` pins it.
+- The gorm store moved to tables `mcpkit_event_log` and `mcpkit_event_log_streams`. The old
+  `event_buffer` table had another schema, and nothing reads it now. Its rows expired within the
+  buffer TTL, so drop it after upgrading.
+- Cursors must be base-10 integers. The old in-memory store fell back to string comparison for any
+  other cursor. Now Poll returns an error wrapping `eventkit.ErrBadCursor`, and `YieldingSource` falls back to its
+  local ring.
+- An event with a nil cursor on a store that doesn't mint is dropped. The old stores kept it, but
+  no Poll could return it.
+- mcpkit keeps `RunEventBufferConformance`. It tests the adapters, and eventkit's suite tests the Logs.
+
 ## Schema migrations: fresh deploys only
 
 Across PRs 778 / 779 / 783, GORM column adds and renames intentionally ship **without** migration

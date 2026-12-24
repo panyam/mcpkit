@@ -53,6 +53,7 @@ require (
 	github.com/muesli/termenv v0.16.0 // indirect
 	github.com/panyam/demokit v0.0.36 // indirect
 	github.com/panyam/demokit/notebook v0.0.36 // indirect
+	github.com/panyam/eventkit v0.0.2 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
 	github.com/panyam/mcpkit v0.8.38 // indirect

@@ -2,9 +2,8 @@ package events
 
 import (
 	"context"
-	"strconv"
-	"sync"
-	"sync/atomic"
+
+	"github.com/panyam/eventkit"
 )
 
 // EventBufferStore is the storage seam behind YieldingSource's poll
@@ -149,248 +148,38 @@ type TruncateEventsResponse struct {
 	Removed int
 }
 
-// InMemoryEventBufferStore is the default implementation — a ring
-// buffer per source name with a configurable max size. Matches the
-// pre-seam YieldingSource behavior bit-for-bit: events accumulate up
-// to MaxSize per source, oldest-first eviction past the cap,
-// Truncated reported when the requested cursor is older than the
-// surviving head.
+// InMemoryEventBufferStore is the default implementation: a ring per
+// source of at most maxSize events, dropping the oldest past the cap. A
+// Poll for a cursor at or below the newest dropped one reports
+// Truncated. NewYieldingSource uses one when no WithEventBufferStore is
+// given.
 //
-// Thread-safe via an internal RWMutex. Used as the default when no
-// WithEventBufferStore option is passed to NewYieldingSource — every
-// existing adopter gets the historical in-memory behavior with zero
-// configuration change.
+// It's a LogEventBufferStore over eventkit.MemoryLog (issue 1817).
+// Thread-safe.
 type InMemoryEventBufferStore struct {
-	mu      sync.RWMutex
-	buffers map[string]*ringBuffer
-	maxSize int
-
-	// mintCursors opts the store into assigning cursors on write for a
-	// nil Event.Cursor (CursorProvidingStore, issue 833). Off by default
-	// so the store's historical verbatim-cursor behavior is unchanged.
-	// When on, seq is the global monotone allocator; a source-partitioned
-	// subset of a global monotone sequence is itself monotone, so
-	// per-source poll-resume stays gap-free.
-	mintCursors bool
-	seq         atomic.Int64
+	*LogEventBufferStore
 }
 
-type ringBuffer struct {
-	events     []Event
-	minCursor  string // tracks the eviction floor
-	hasMinSeen bool
-}
-
-// NewInMemoryEventBufferStore returns an in-memory store with the
-// given per-source max size. Max<=0 means "unbounded" — never evict.
-// Cursors are stored verbatim (the caller's CursorProvider mints them).
+// NewInMemoryEventBufferStore returns an in-memory store with the given
+// per-source max size. maxSize <= 0 never evicts. The caller's
+// CursorProvider mints cursors, and the store keeps them as given.
 func NewInMemoryEventBufferStore(maxSize int) *InMemoryEventBufferStore {
-	return &InMemoryEventBufferStore{
-		buffers: make(map[string]*ringBuffer),
-		maxSize: maxSize,
-	}
+	return newInMemoryStore(maxSize, false)
 }
 
-// NewCursorMintingInMemoryStore returns an in-memory store that assigns
-// cursors on write from a shared global counter (CursorProvidingStore,
-// issue 833). N YieldingSources for the same source that share one such
-// store get globally-unique, monotone cursors — the multi-writer topology
-// a shared Postgres buffer store provides in production, in a single
-// process for tests and single-node fan-in deployments.
+// NewCursorMintingInMemoryStore returns an in-memory store that mints
+// cursors on write from one counter shared by all sources
+// (CursorProvidingStore, issue 833). N YieldingSources for one source
+// that share the store get unique, increasing cursors. That's the
+// multi-writer topology a shared Postgres store gives in production, in
+// one process.
 func NewCursorMintingInMemoryStore(maxSize int) *InMemoryEventBufferStore {
-	s := NewInMemoryEventBufferStore(maxSize)
-	s.mintCursors = true
-	return s
+	return newInMemoryStore(maxSize, true)
 }
 
-// ProvidesCursor reports whether this store mints cursors on write. It is
-// the CursorProvidingStore capability (issue 833); true only for a store
-// built with NewCursorMintingInMemoryStore. The in-memory store either
-// mints for every source or none, so source is ignored.
-func (s *InMemoryEventBufferStore) ProvidesCursor(string) bool {
-	return s.mintCursors
-}
-
-func (s *InMemoryEventBufferStore) ringFor(source string) *ringBuffer {
-	r, ok := s.buffers[source]
-	if !ok {
-		r = &ringBuffer{}
-		s.buffers[source] = r
-	}
-	return r
-}
-
-// Append records the event + evicts the head if the ring is past the
-// configured max size. The dropped event's cursor (if any) becomes
-// the new eviction floor for Truncated detection.
-func (s *InMemoryEventBufferStore) Append(_ context.Context, req AppendEventRequest) (AppendEventResponse, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	ev := req.Event
-	var assigned string
-	if s.mintCursors && ev.Cursor == nil {
-		// Assign from the shared global counter. A copy of the string is
-		// taken so the stored event's Cursor pointer is independent.
-		assigned = strconv.FormatInt(s.seq.Add(1), 10)
-		c := assigned
-		ev.Cursor = &c
-	}
-	r := s.ringFor(req.SourceName)
-	r.events = append(r.events, ev)
-	if s.maxSize > 0 && len(r.events) > s.maxSize {
-		dropped := r.events[0]
-		r.events = r.events[1:]
-		if dropped.Cursor != nil {
-			r.minCursor = *dropped.Cursor
-			r.hasMinSeen = true
-		}
-	}
-	return AppendEventResponse{Cursor: assigned}, nil
-}
-
-// Poll returns the slice of events whose cursor is strictly greater
-// than req.Cursor. Reports Truncated=true when req.Cursor is older
-// than the surviving head (slice the client wanted has been evicted).
-func (s *InMemoryEventBufferStore) Poll(_ context.Context, req PollEventsRequest) (PollEventsResponse, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	r := s.ringFor(req.SourceName)
-	limit := req.Limit
-	if limit <= 0 {
-		limit = 1
-	}
-	out := s.collectFrom(r, req.Cursor, limit)
-	if req.Cursor != "" && r.hasMinSeen && cursorLessOrEqual(req.Cursor, r.minCursor) {
-		out.Truncated = true
-	}
-	return out, nil
-}
-
-// collectFrom matches the historical YieldingSource.Poll semantics:
-// empty cursor parses as 0 (return events from sequence 1+); for any
-// cursor, append events whose cursor is strictly greater. NextCursor
-// is the last appended event's cursor when we returned something, or
-// Latest when nothing matched but the buffer has entries, or the
-// caller's fromCursor unchanged when the buffer is empty.
-func (s *InMemoryEventBufferStore) collectFrom(r *ringBuffer, fromCursor string, limit int) PollEventsResponse {
-	out := PollEventsResponse{NextCursor: fromCursor}
-	for _, e := range r.events {
-		if e.Cursor == nil {
-			continue
-		}
-		if fromCursor != "" && cursorLessOrEqual(*e.Cursor, fromCursor) {
-			continue
-		}
-		out.Events = append(out.Events, e)
-		out.NextCursor = *e.Cursor
-		if len(out.Events) >= limit {
-			break
-		}
-	}
-	if len(out.Events) == 0 && len(r.events) > 0 {
-		if c := r.events[len(r.events)-1].Cursor; c != nil {
-			out.NextCursor = *c
-		}
-	}
-	return out
-}
-
-// Latest returns the most recent event's cursor for the source, or
-// "" when the source is empty.
-func (s *InMemoryEventBufferStore) Latest(_ context.Context, req LatestCursorRequest) (LatestCursorResponse, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	r := s.ringFor(req.SourceName)
-	if len(r.events) == 0 {
-		return LatestCursorResponse{}, nil
-	}
-	c := r.events[len(r.events)-1].Cursor
-	if c == nil {
-		return LatestCursorResponse{}, nil
-	}
-	return LatestCursorResponse{Cursor: *c}, nil
-}
-
-// Recent returns the most recent N events for the source.
-// Oldest-first within the returned slice.
-func (s *InMemoryEventBufferStore) Recent(_ context.Context, req RecentEventsRequest) (RecentEventsResponse, error) {
-	if req.N <= 0 {
-		return RecentEventsResponse{}, nil
-	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	r := s.ringFor(req.SourceName)
-	if len(r.events) == 0 {
-		return RecentEventsResponse{}, nil
-	}
-	start := len(r.events) - req.N
-	if start < 0 {
-		start = 0
-	}
-	out := make([]Event, len(r.events)-start)
-	copy(out, r.events[start:])
-	return RecentEventsResponse{Events: out}, nil
-}
-
-// Truncate drops events whose cursor is <= BeforeCursor.
-// BeforeCursor=="" drops the whole source.
-func (s *InMemoryEventBufferStore) Truncate(_ context.Context, req TruncateEventsRequest) (TruncateEventsResponse, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	r := s.ringFor(req.SourceName)
-	if req.BeforeCursor == "" {
-		removed := len(r.events)
-		r.events = nil
-		r.minCursor = ""
-		r.hasMinSeen = false
-		return TruncateEventsResponse{Removed: removed}, nil
-	}
-	removed := 0
-	cut := 0
-	for i, e := range r.events {
-		if e.Cursor == nil {
-			continue
-		}
-		if !cursorLessOrEqual(*e.Cursor, req.BeforeCursor) {
-			cut = i
-			break
-		}
-		removed++
-		cut = i + 1
-		r.minCursor = *e.Cursor
-		r.hasMinSeen = true
-	}
-	r.events = r.events[cut:]
-	return TruncateEventsResponse{Removed: removed}, nil
-}
-
-// cursorLessOrEqual compares YieldingSource-produced cursor strings
-// — strconv.FormatInt(seq, 10) of a monotone int64. Compare
-// numerically (not lex — "100" lex-< "9" would lie). Returns true
-// iff a <= b numerically. Malformed cursors fall back to string
-// compare (defensive — caller should never feed us non-numeric
-// cursors from YieldingSource).
-func cursorLessOrEqual(a, b string) bool {
-	ai, aOK := parseCursor(a)
-	bi, bOK := parseCursor(b)
-	if aOK && bOK {
-		return ai <= bi
-	}
-	return a <= b
-}
-
-func parseCursor(s string) (int64, bool) {
-	if s == "" {
-		return 0, false
-	}
-	var n int64
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return 0, false
-		}
-		n = n*10 + int64(c-'0')
-	}
-	return n, true
+func newInMemoryStore(maxSize int, mint bool) *InMemoryEventBufferStore {
+	log := eventkit.NewMemoryLog[Event](eventkit.MemoryOptions{MaxPerStream: max(maxSize, 0)})
+	return &InMemoryEventBufferStore{NewLogEventBufferStore(log, mint)}
 }
 
 // Compile-time checks.

@@ -24,6 +24,10 @@ github.com/invopop/jsonschema v0.14.0 h1:MHQqLhvpNUZfw+hM3AZDYK7jxO8FZoQeQM77g8i
 github.com/invopop/jsonschema v0.14.0/go.mod h1:ygm6C2EaVNMBDPpaPlnOA2pFAxBnxGjFlMZABxm9n2I=
 github.com/klauspost/cpuid/v2 v2.2.10 h1:tBs3QSyvjDyFTq3uoc/9xFpCuOsJQFNPiAhYdw2skhE=
 github.com/klauspost/cpuid/v2 v2.2.10/go.mod h1:hqwkgyIinND0mEev00jJYCxPNVRVXFQeu1XKlok6oO0=
+github.com/panyam/eventkit v0.0.2 h1:uJzS75HxG34JpqvGFL+5SjiDqZSVzAFWlmm9zcSd8zk=
+github.com/panyam/eventkit v0.0.2/go.mod h1:yXP0ECwAG+RqpFqnGu9KslJ1S2bWhZJFzwJS2+RnmL4=
+github.com/panyam/eventkit/redis v0.0.2 h1:yi6B8zWxiU1dELBJ0Zx4uW2D7LKddXJAD+OEABn6nyk=
+github.com/panyam/eventkit/redis v0.0.2/go.mod h1:tCumJKeLuwIAV/XoacbpbgInWljb/IiWcWoAm27Ps+k=
 github.com/panyam/gocurrent v0.1.5 h1:vTS/D8XWq3+tK8fo6ljufbXeiF+9bSMWS8VuIDUqT8c=
 github.com/panyam/gocurrent v0.1.5/go.mod h1:456+JKFMjKaVYkAk6zeqPE+5NYjnvgg9CwMLDcaXKS4=
 github.com/panyam/goutils v0.1.17 h1:zHyDnNJKnDNu8ph2GJkrmEwdGY7xTRSyGPJe2xD6fHA=
