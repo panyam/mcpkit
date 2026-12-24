@@ -236,6 +236,18 @@ sequenceDiagram
 
 Full design (capability- vs subscription-shaped routing, the relay/bus seams, the origin-marker dedup): [`docs/MULTI_REPLICA.md`](../../../docs/MULTI_REPLICA.md).
 
+### Testing a replica failure
+
+Kill a replica while writers and pollers run, then compare the event IDs each poller got with the
+IDs the inject endpoint accepted. A few things give false results:
+
+- To poll one replica, send `Host: event-server-2.whole-enchilada` to `localhost:9090`. This needs no `/etc/hosts` entry.
+- A stream resumes live after its replica dies, so it misses the events in between. A poller doesn't.
+- A killed replica never releases its subscription counts. After a few kills the cap refuses new
+  polls and streams with `-32025`. Run `make clear-all` between runs.
+- An event's expiry is set when it's written. A shorter `POSTGRES_BUFFER_TTL` changes only new events.
+- Give each concurrent poller its own user. Two pollers with one token can lose a page (#1822).
+
 ### Why HTTPSource (the third source pattern)
 
 `experimental/ext/events/` ships three source patterns:
