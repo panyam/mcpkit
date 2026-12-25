@@ -6,7 +6,7 @@ replace github.com/panyam/mcpkit => ../../..
 
 require (
 	github.com/panyam/eventkit v0.0.2
-	github.com/panyam/mcpkit v0.9.1
+	github.com/panyam/mcpkit v0.9.2
 	github.com/panyam/oneauth v0.4.1
 	github.com/panyam/servicekit v0.2.10
 	github.com/stretchr/testify v1.12.1

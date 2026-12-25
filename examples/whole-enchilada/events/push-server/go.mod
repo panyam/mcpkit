@@ -56,8 +56,8 @@ require (
 	github.com/panyam/eventkit v0.0.2 // indirect
 	github.com/panyam/gocurrent v0.1.5 // indirect
 	github.com/panyam/goutils v0.1.17 // indirect
-	github.com/panyam/mcpkit v0.9.1 // indirect
-	github.com/panyam/mcpkit/experimental/ext/events v0.9.1 // indirect
+	github.com/panyam/mcpkit v0.9.2 // indirect
+	github.com/panyam/mcpkit/experimental/ext/events v0.9.2 // indirect
 	github.com/panyam/mcpkit/ext/otel v0.6.0 // indirect
 	github.com/panyam/oneauth v0.4.1 // indirect
 	github.com/panyam/servicekit v0.2.10 // indirect

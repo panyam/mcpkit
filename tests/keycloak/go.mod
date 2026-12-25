@@ -3,7 +3,7 @@ module github.com/panyam/mcpkit/tests/keycloak
 go 1.26.11
 
 require (
-	github.com/panyam/mcpkit v0.9.1
+	github.com/panyam/mcpkit v0.9.2
 	github.com/panyam/mcpkit/ext/auth v0.0.0
 	github.com/panyam/oneauth v0.4.1
 	github.com/stretchr/testify v1.12.1
