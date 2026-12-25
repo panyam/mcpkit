@@ -162,6 +162,9 @@ will report a fully-configured repository as unprotected. Distinguish the two.
 ## Full-minor checklist (e.g. tagging the final v0.4.0)
 
 - [ ] `make audit` green (govulncheck + gosec + gitleaks + race)
+      Run it as `GOTOOLCHAIN=<toolchain from go.mod> make audit`. Otherwise the
+      sub-modules can pick an older Go, and govulncheck reports its standard
+      library (`NOTES.md` § Local govulncheck).
 - [ ] `make testall` green; `make testconf` green on a clean clone. Without
       Docker (no Keycloak), `testall` cannot run, so run its stage-8 conformance
       suites directly: `testconf`, `testconfauth`, `testconf-tasks`,

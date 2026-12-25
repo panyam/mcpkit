@@ -10,12 +10,11 @@ Maintained by /checkpoint: one thread per branch, pruned when the branch merges.
 - Mission #1554 (apps_host, active): 0/11, and its exercise (`make test-apps-playwright`) has never been logged. Run it for a baseline before #1454, the AppHost View lifecycle.
 - Mission #1806 (policy enforcement) is open with no tickets yet.
 - #1812 (P2): a demo where Claude Code drives a page you'd recognise, with no chat in the page. The last LangGraph check in `make exercise-aipage` got a 401 from the shell's API key, so rerun it with a working key.
-- Events (SEP-3415 Final): #1802 (heartbeat grant, `Mcp-Param`) and #1804 (retry caps and the retry control) merged 2026-12-17, and `make testconf-events` passes with no failures. Upstream conformance 521 is re-pinned to the ext-events Beta page and waits on Luca's re-review. In 541, the reconnect row's 3x rewrite (#1736) waits on KK's PR for `heartbeatMs` on the mock's `active`. The new client rows are conformance#636.
-- protogen moved to protokit (panyam/protokit#37) and is gone from mcpkit (#1809). `ext/protomcp` registers `protoc-gen-mcp` output on protokit v0.6.0, and its `Supports` declares elicitation and sampling for protokit's registration check (#1810). protogen's tickets now live in protokit (#59, #60, #61).
+- Events (SEP-3415 Final): Upstream conformance 521 is re-pinned to the ext-events Beta page and waits on Luca's re-review. In 541, the reconnect row's 3x rewrite (#1736) waits on KK's PR for `heartbeatMs` on the mock's `active`. The new client rows are conformance#636.
 - `origin/deps/sweep-2026-12` holds one minor-sweep commit (2026-12-01), with no PR, and supersedes `deps/sweep-2026-11`. Open a PR for it, or redo the sweep on main.
-- eventkit: the events buffer stores and both Buses run on eventkit v0.0.2 (#1818, #1823). v0.8.39 is the first release with them. chakra's step (panyam/chakra#683) needs that release, and it's parked on its own trigger.
-- #1828 (P2, off-mission): decide whether v0.9.0 requires `Audience` in `JWTValidator` and `IntrospectionValidator`. The options are in the issue.
-- This run: merged PR #1827 (scope-bypass regression test, 2026-12-24).
+- eventkit: chakra's step (panyam/chakra#683) needs mcpkit v0.8.39 or later, and it's parked on its own trigger.
+- Advisories GHSA-xq7g-mxr8-g33m and GHSA-3w85-hg4c-9j9c are published and had no CVE on 2026-12-24. Check that a CVE was requested for each. The second has no CVSS score.
+- This run: merged PR #1829 (validators require `Audience`, closes #1828) and released v0.9.0 (2026-12-24). Dropped the finished protogen, #1802 and #1804 notes.
 
 ## Across threads
 
