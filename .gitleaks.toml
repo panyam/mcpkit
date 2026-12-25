@@ -7,3 +7,7 @@ useDefault = true
 [[allowlists]]
 description = "Synthetic Standard Webhooks secret in events tests: base64 of the ASCII string 0123456789abcdef0123456789abcdef"
 regexes = ['''whsec_MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY''']
+
+[[allowlists]]
+description = "Example secret from the Standard Webhooks README, used in events tests"
+regexes = ['''whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw''']
