@@ -35,6 +35,25 @@ fi
 OUT=$(mktemp -d -t conf-events.XXXXXX)
 echo "Spawning fixture on :${PORT}, scratch dir $OUT"
 
+# The suite serves its webhook receiver over https when EVENTS_RECEIVER_CA_DIR
+# holds a CA, and the fixture has to trust that CA before it starts. So the CA
+# is made here, before either side runs, and the suite reuses it. Over https
+# the receiver's well-known document counts, so its verification row is graded.
+# If openssl fails, both sides fall back to the http receiver.
+CA_DIR="$OUT/ca"
+CA_ARGS=""
+mkdir -p "$CA_DIR"
+if openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 1 \
+    -subj "/CN=mcpkit events conformance CA" \
+    -addext "basicConstraints=critical,CA:TRUE" \
+    -addext "keyUsage=critical,keyCertSign,cRLSign" \
+    -keyout "$CA_DIR/ca-key.pem" -out "$CA_DIR/ca.pem" > "$OUT/openssl.log" 2>&1; then
+    export EVENTS_RECEIVER_CA_DIR="$CA_DIR"
+    CA_ARGS="--conformance-ca=$CA_DIR/ca.pem"
+else
+    echo "openssl could not make the receiver CA, so the receiver stays on http (see $OUT/openssl.log)"
+fi
+
 # The synthetic feeders are left at their defaults. They emit on a 2-4s
 # cadence, which is what gives the EventOccurrence checks something real to
 # grade; a silent fixture reports them untestable instead, which is correct but
@@ -46,7 +65,8 @@ echo "Spawning fixture on :${PORT}, scratch dir $OUT"
 # suite renders red. The flag is off by default because kitchen-sink is a
 # published example first; see examples/CONVENTIONS.md § Conformance fixtures.
 "${REPO_ROOT}/examples/events/kitchen-sink/kitchen-sink-events" \
-    --serve -addr=":${PORT}" --conformance-events > "$OUT/server.log" 2>&1 &
+    --serve -addr=":${PORT}" --conformance-events ${CA_ARGS:+"$CA_ARGS"} \
+    > "$OUT/server.log" 2>&1 &
 PID=$!
 for i in 1 2 3 4 5 6 7 8 9 10; do
     curl -sf -o /dev/null -X OPTIONS "http://localhost:${PORT}/mcp" && break

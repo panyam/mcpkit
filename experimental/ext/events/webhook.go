@@ -3,6 +3,8 @@ package events
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -452,6 +454,23 @@ func WithWebhookTracerProvider(tp core.TracerProvider) WebhookOption {
 	}
 }
 
+// WithWebhookRootCAs sets the certificate authorities the registry trusts
+// for https callbacks. It covers deliveries, the verification handshake and
+// the well-known receiver document, since all three share one client.
+//
+// The pool replaces the system roots rather than adding to them. To trust
+// one extra CA, start from x509.SystemCertPool and append it. A nil pool
+// keeps the system roots, which is the default.
+//
+// A receiver with a private CA needs this, such as a conformance harness
+// that signs its own certificate. SSL_CERT_FILE is no substitute: Go on
+// macOS reads the system keychain and ignores it.
+func WithWebhookRootCAs(pool *x509.CertPool) WebhookOption {
+	return func(r *WebhookRegistry) {
+		r.rootCAs = pool
+	}
+}
+
 // WebhookTarget is a registered outbound webhook callback with TTL-based expiry.
 //
 // The CanonicalKey is the spec's identity tuple bytes
@@ -680,6 +699,10 @@ type WebhookRegistry struct {
 	verifyLimit              hostLimiter
 	wellKnown                *wellKnownCache // nil unless WithWellKnownReceiverDocs
 
+	// rootCAs replaces the system roots for https callbacks when set
+	// (WithWebhookRootCAs).
+	rootCAs *x509.CertPool
+
 	// logf is the logging hook used by deliver paths. Defaults to log.Printf;
 	// tests override via setLogfForTest to capture failures (including SSRF
 	// dial-time rejections) for assertions.
@@ -836,11 +859,15 @@ func NewWebhookRegistry(opts ...WebhookOption) *WebhookRegistry {
 	// A receiver returning 3xx to an internal address would otherwise
 	// bypass the dial-time SSRF guard via Go's redirect chain. Per
 	// spec same paragraph L464.
+	transport := &http.Transport{
+		DialContext: r.dialContext(),
+	}
+	if r.rootCAs != nil {
+		transport.TLSClientConfig = &tls.Config{RootCAs: r.rootCAs, MinVersion: tls.VersionTLS12}
+	}
 	r.client = &http.Client{
-		Timeout: DefaultWebhookAckTimeout,
-		Transport: &http.Transport{
-			DialContext: r.dialContext(),
-		},
+		Timeout:   DefaultWebhookAckTimeout,
+		Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		},

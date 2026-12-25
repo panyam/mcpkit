@@ -667,6 +667,10 @@ things, each of which cost a round-trip:
   then, that mode enforced https and refused the harness's `http://127.0.0.1` receiver, so the
   scenario graded nothing and could only be run by hand against plain `--serve`. The receiver now
   gets in through `events_conformance_allow_callback_origin` after the SSRF rows are graded.
+- **`testconf-events` serves the receiver over https.** `conf-events.sh` makes a CA with openssl,
+  exports `EVENTS_RECEIVER_CA_DIR` for the suite and passes `--conformance-ca` to kitchen-sink, so
+  `verification-required-before-delivery` grades the well-known document path. If the delivery
+  rows go untestable with a TLS error, check that both sides got the same CA.
 - **Probe callbacks answer the challenge before misbehaving** (suite `80d6528`, #1439). A 410 probe
   that also refused the challenge was never subscribed by a server that verifies synchronously.
   The same change made `verification-failure-error` gradeable, and fixed
