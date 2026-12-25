@@ -2,10 +2,6 @@ module github.com/panyam/mcpkit/experimental/ext/events/stores/gorm
 
 go 1.26.11
 
-replace github.com/panyam/mcpkit => ../../../../..
-
-replace github.com/panyam/mcpkit/experimental/ext/events => ../..
-
 require (
 	github.com/panyam/eventkit/gorm v0.0.2
 	github.com/panyam/mcpkit/experimental/ext/events v0.9.1
