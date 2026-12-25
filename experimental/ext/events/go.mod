@@ -2,6 +2,8 @@ module github.com/panyam/mcpkit/experimental/ext/events
 
 go 1.26.11
 
+replace github.com/panyam/mcpkit => ../../..
+
 require (
 	github.com/panyam/eventkit v0.0.2
 	github.com/panyam/mcpkit v0.9.0
