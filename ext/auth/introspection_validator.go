@@ -101,12 +101,16 @@ type IntrospectionConfig struct {
 	// Audience is the expected "aud" of a token: this MCP server's
 	// canonical URI (RFC 8707), or whatever identifier the authorization
 	// server puts there. Validate returns 401 when the introspection
-	// response has other audiences or none.
-	//
-	// Set it in production. Empty means no audience check, and then the
-	// server accepts any active token from the authorization server,
-	// including one issued for a different API.
+	// response has other audiences or none. Required, unless
+	// AllowAnyAudience is set. When it's empty, Validate refuses every
+	// request with a 500.
 	Audience string
+
+	// AllowAnyAudience lets Audience be empty. The server then accepts any
+	// active token from the authorization server, including one issued for a
+	// different API. Use it only when the authorization server puts no
+	// audience in its tokens. It has no effect when Audience is set.
+	AllowAnyAudience bool
 
 	// HTTPClient overrides the HTTP client used for introspection
 	// requests. Nil means http.DefaultClient. Set this when a deployment
@@ -148,7 +152,8 @@ type IntrospectionConfig struct {
 // IntrospectionValidator. Required fields (IntrospectionURL, ClientID,
 // ClientSecret) MUST be set on cfg; this constructor does not panic on
 // missing fields — the resulting validator will reject every request
-// with a 401 because the underlying introspection call fails. Callers
+// with a 401 because the underlying introspection call fails. Without an
+// Audience or AllowAnyAudience it rejects every request with a 500. Callers
 // SHOULD validate cfg before construction.
 func NewIntrospectionValidator(cfg IntrospectionConfig) *IntrospectionValidator {
 	if cfg.TenantMapper == nil {
@@ -175,9 +180,13 @@ func NewIntrospectionValidator(cfg IntrospectionConfig) *IntrospectionValidator 
 // Error semantics mirror JWTValidator: 401 + WWW-Authenticate for
 // every authentication failure (missing header, inactive token,
 // network error, wrong issuer or audience, missing subject); 403 +
-// scope-hint for insufficient scope.
+// scope-hint for insufficient scope; 500 if the config has no Audience and no
+// AllowAnyAudience.
 func (v *IntrospectionValidator) Validate(r *http.Request) error {
 	v.claims.forget(r)
+	if v.cfg.Audience == "" && !v.cfg.AllowAnyAudience {
+		return errNoAudience
+	}
 	const prefix = "Bearer "
 	authHeader := r.Header.Get("Authorization")
 	if !strings.HasPrefix(authHeader, prefix) {
@@ -255,6 +264,13 @@ func (v *IntrospectionValidator) Validate(r *http.Request) error {
 // *http.Request to both, as with JWTValidator.Claims.
 func (v *IntrospectionValidator) Claims(r *http.Request) *mcpcore.Claims {
 	return v.claims.load(r)
+}
+
+// errNoAudience is a 500 because no token can fix it. After a 401, a client
+// would log in again and fail the same way.
+var errNoAudience = &mcpcore.AuthError{
+	Code:    http.StatusInternalServerError,
+	Message: "auth validator has no Audience: set it, or set AllowAnyAudience to accept tokens issued for any API",
 }
 
 // unauthorized returns a 401 AuthError with a WWW-Authenticate header

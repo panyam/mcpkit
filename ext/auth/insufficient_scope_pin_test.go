@@ -96,11 +96,12 @@ func TestInsufficientScopePin_RequireScope(t *testing.T) {
 }
 
 func TestInsufficientScopePin_IntrospectionValidator(t *testing.T) {
-	_, asURL := newFakeAS(t, map[string]any{"active": true, "sub": "alice", "iss": "https://as", "scope": "read"})
+	_, asURL := newFakeAS(t, map[string]any{"active": true, "sub": "alice", "iss": "https://as", "aud": "https://mcp.test", "scope": "read"})
 	v := NewIntrospectionValidator(IntrospectionConfig{
 		IntrospectionURL:    asURL,
 		ClientID:            "c",
 		ClientSecret:        "s",
+		Audience:            "https://mcp.test",
 		RequiredScopes:      []string{"read", "write"},
 		ResourceMetadataURL: "https://rs/prm",
 	})

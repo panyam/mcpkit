@@ -103,7 +103,7 @@ func main() {
 	validator := auth.NewJWTValidator(auth.JWTConfig{
 		JWKSURL:             jwksURI,
 		Issuer:              issuer,
-		Audience:            "", // Keycloak doesn't set aud on client_credentials by default.
+		AllowAnyAudience:    true, // Keycloak doesn't set aud on client_credentials by default.
 		ResourceMetadataURL: prmURL,
 		AllScopes:           allScopes,
 	})

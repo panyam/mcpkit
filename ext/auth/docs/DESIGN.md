@@ -373,12 +373,12 @@ import (
 )
 
 // Create JWT validator
-validator := auth.NewJWTValidator(
-    "https://auth.example.com/.well-known/jwks.json",  // JWKS URL
-    "https://auth.example.com",                         // expected issuer
-    "https://mcp.example.com",                          // expected audience (RFC 8707)
-    "https://mcp.example.com/.well-known/oauth-protected-resource/mcp",
-)
+validator := auth.NewJWTValidator(auth.JWTConfig{
+    JWKSURL:             "https://auth.example.com/.well-known/jwks.json",
+    Issuer:              "https://auth.example.com",
+    Audience:            "https://mcp.example.com", // required (RFC 8707)
+    ResourceMetadataURL: "https://mcp.example.com/.well-known/oauth-protected-resource/mcp",
+})
 
 // Create server with auth
 srv := mcpkit.NewServer(
@@ -397,6 +397,11 @@ auth.MountAuth(mux, auth.AuthConfig{
     MCPPath:              "/mcp",
 })
 ```
+
+Both validators need an `Audience`. Without one they refuse every request with a 500 that says what
+to set. Some authorization servers put no audience in their tokens. Keycloak is one, until you add an
+audience mapper to each client. If you can't add one, set `AllowAnyAudience: true`. The server then
+accepts any valid token from the issuer, including one issued for a different API.
 
 To accept DPoP-bound tokens (Flow F), give the validator a proof validator and pass it to
 `MountAuth` as `AuthConfig.Validator` so PRM advertises it. `BaseURL` is the scheme and host
@@ -476,7 +481,7 @@ when you touch a spec-mandated site, cite the clause inline.
 | S3 | Implement at least one PRM discovery: WWW-Authenticate header OR well-known URI | Phase 2 | Both: `JWTValidator` returns WWW-Authenticate, `MountAuth` serves well-known |
 | S4 | SHOULD include `scope` in WWW-Authenticate header | Phase 2 | `WWWAuth401(url, scopes...)` |
 | S5 | Validate access tokens per OAuth 2.1 Section 5.2 | Done | `JWTValidator` uses `jwt.Parse` with JWKS keyfunc for kid-based key lookup |
-| S6 | MUST validate tokens were issued specifically for this server (audience per RFC 8707) | Phase 2 | `JWTConfig.Audience` and `IntrospectionConfig.Audience` (array-aware). Leaving either empty turns the check off |
+| S6 | MUST validate tokens were issued specifically for this server (audience per RFC 8707) | Phase 2 | `JWTConfig.Audience` and `IntrospectionConfig.Audience` (array-aware). Required: a validator without one refuses every request, unless `AllowAnyAudience` is set |
 | S7 | Invalid/expired tokens → HTTP 401 | Done | `CheckAuth` + `writeAuthError` |
 | S8 | MUST NOT accept or transit tokens from other issuers | Phase 2 | `JWTConfig.Issuer` and `IntrospectionConfig.Issuer`. Leaving either empty turns the check off |
 | S9 | MUST NOT pass through client tokens to upstream services | N/A | Application responsibility |
@@ -634,6 +639,7 @@ defer shutdown(ctx)
 validator := auth.NewJWTValidator(auth.JWTConfig{
     JWKSURL:               jwksURL,
     Issuer:                issuer,
+    Audience:              audience,
     TracerProvider:        tp,                                  // ext/auth's own spans
     OneauthTracerProvider: commonotel.UnderlyingOTelTP(tp),     // oneauth's spans, same OTel pipeline
 })

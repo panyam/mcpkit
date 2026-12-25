@@ -35,9 +35,10 @@ func eachClaimsValidator(t *testing.T, fn func(t *testing.T, v claimsValidator, 
 		fn(t, v, func() *http.Request { return newAuthedRequest(token) })
 	})
 	t.Run("Introspection", func(t *testing.T) {
-		_, asURL := newFakeAS(t, map[string]any{"active": true, "sub": "alice", "iss": "https://as", "scope": "read"})
+		_, asURL := newFakeAS(t, map[string]any{"active": true, "sub": "alice", "iss": "https://as", "aud": "https://mcp.test", "scope": "read"})
 		v := NewIntrospectionValidator(IntrospectionConfig{
-			IntrospectionURL: asURL, ClientID: "c", ClientSecret: "s", CacheTTL: time.Minute,
+			IntrospectionURL: asURL, ClientID: "c", ClientSecret: "s",
+			Audience: "https://mcp.test", CacheTTL: time.Minute,
 		})
 		fn(t, v, func() *http.Request { return newAuthedRequest("tok") })
 	})

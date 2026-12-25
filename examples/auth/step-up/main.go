@@ -71,7 +71,7 @@ func main() {
 	issuerFlag := flag.String("issuer", envOr("MCP_ISSUER", defaultIssuer),
 		"authorization server issuer URL; defaults to a local Keycloak realm. For Okta: https://<tenant>.okta.com/oauth2/default")
 	audience := flag.String("audience", envOr("MCP_AUDIENCE", ""),
-		"expected aud claim on access tokens (empty = skip; Okta needs api://default, Keycloak leaves it unset)")
+		"expected aud claim on access tokens (empty = accept any; Okta needs api://default, Keycloak leaves it unset)")
 	wire := mcpcommon.RegisterWireFlags(flag.CommandLine)
 	flag.Parse()
 
@@ -98,6 +98,7 @@ func main() {
 		JWKSURL:             jwksURI,
 		Issuer:              issuer,
 		Audience:            *audience,
+		AllowAnyAudience:    *audience == "", // for Keycloak; a real server sets Audience
 		ResourceMetadataURL: prmURL,
 		AllScopes:           allScopes,
 	})
@@ -110,7 +111,7 @@ func main() {
 	if *audience != "" {
 		log.Printf("  audience:   %s", *audience)
 	} else {
-		log.Printf("  audience:   (unset — aud not validated)")
+		log.Printf("  audience:   (unset, so tokens for any audience are accepted)")
 	}
 	log.Printf("  scope-gated tool: admin_call requires '%s'", scopeAdminWrite)
 

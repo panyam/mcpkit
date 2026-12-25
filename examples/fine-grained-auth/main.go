@@ -706,8 +706,9 @@ func serve() {
 		demokit.ColorRule{Contains: "tool=", DarkColor: demokit.ANSIBrightCyan, LightColor: demokit.ANSIBlue},
 	)
 
-	// 1. Spin up the in-process oneauth AS.
-	asInfo, err := startInProcessAS()
+	// 1. Spin up the in-process oneauth AS. Its tokens are for this server only.
+	listenURL := fmt.Sprintf("http://localhost%s", *addr)
+	asInfo, err := startInProcessAS(listenURL)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "ERROR: failed to start in-process AS: %v\n", err)
 		os.Exit(1)
@@ -722,11 +723,10 @@ func serve() {
 	defer os.RemoveAll(docDir)
 
 	// 3. mcpkit JWT validator pointed at the AS's JWKS endpoint.
-	listenURL := fmt.Sprintf("http://localhost%s", *addr)
 	validator := auth.NewJWTValidator(auth.JWTConfig{
 		JWKSURL:             asInfo.JWKSURL,
 		Issuer:              asInfo.ASURL,
-		Audience:            "",
+		Audience:            listenURL,
 		ResourceMetadataURL: listenURL + "/.well-known/oauth-protected-resource/mcp",
 		AllScopes:           []string{scopeRead, scopeCall},
 	})
@@ -811,8 +811,9 @@ type inProcessAS struct {
 }
 
 // startInProcessAS spins up an in-process oneauth Authorization Server with
-// RS256 signing, RAR support, and a pre-registered confidential client.
-func startInProcessAS() (*inProcessAS, error) {
+// RS256 signing, RAR support, and a pre-registered confidential client. Every
+// token it issues has audience as its aud claim.
+func startInProcessAS(audience string) (*inProcessAS, error) {
 	// Generate AS RSA keypair.
 	privPEM, pubPEM, err := utils.GenerateRSAKeyPair(2048)
 	if err != nil {
@@ -869,6 +870,7 @@ func startInProcessAS() (*inProcessAS, error) {
 		VerifyKey:  &privKey.PublicKey,
 		SigningAlg: "RS256",
 		Issuer:     ts.URL,
+		Audience:   audience,
 	})
 	mux.Handle("POST /token", apiauth.NewTokenEndpointHandler(oa))
 

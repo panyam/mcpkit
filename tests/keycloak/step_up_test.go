@@ -59,7 +59,7 @@ func newStepUpEnv(t *testing.T, extraTransport ...server.TransportOption) (*http
 	validator := auth.NewJWTValidator(auth.JWTConfig{
 		JWKSURL:             cfg.JWKSURI,
 		Issuer:              cfg.Issuer,
-		Audience:            "",
+		AllowAnyAudience:    true,
 		ResourceMetadataURL: prmURL,
 		AllScopes:           allScopes,
 	})

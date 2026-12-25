@@ -41,9 +41,10 @@ import (
 //	})
 //	srv := mcpcore.NewServer(info, core.WithAuth(validator))
 type JWTValidator struct {
-	issuer   string
-	audience string
-	ks       *keys.JWKSKeyStore
+	issuer           string
+	audience         string
+	allowAnyAudience bool
+	ks               *keys.JWKSKeyStore
 
 	// ResourceMetadataURL is included in WWW-Authenticate headers on 401 responses.
 	ResourceMetadataURL string
@@ -134,8 +135,17 @@ type JWTConfig struct {
 	// Issuer is the expected "iss" claim in tokens.
 	Issuer string
 
-	// Audience is the expected "aud" claim — this MCP server's canonical URI (RFC 8707).
+	// Audience is the expected "aud" claim: this MCP server's canonical URI
+	// (RFC 8707), or whatever identifier the authorization server puts there.
+	// Required, unless AllowAnyAudience is set. When it's empty, Validate
+	// refuses every request with a 500.
 	Audience string
+
+	// AllowAnyAudience lets Audience be empty. The server then accepts any
+	// valid token from the issuer, including one issued for a different API.
+	// Use it only when the authorization server puts no audience in its
+	// tokens. It has no effect when Audience is set.
+	AllowAnyAudience bool
 
 	// ResourceMetadataURL is the URL of this server's Protected Resource Metadata
 	// document (RFC 9728). Included in WWW-Authenticate headers.
@@ -199,7 +209,8 @@ type JWTConfig struct {
 }
 
 // NewJWTValidator creates a JWTValidator backed by oneauth's JWT validation
-// and JWKS key discovery.
+// and JWKS key discovery. It doesn't check cfg: with an empty Audience and no
+// AllowAnyAudience, Validate refuses every request.
 func NewJWTValidator(cfg JWTConfig) *JWTValidator {
 	var jwksOpts []keys.JWKSOption
 	if cfg.OneauthTracerProvider != nil {
@@ -215,6 +226,7 @@ func NewJWTValidator(cfg JWTConfig) *JWTValidator {
 	return &JWTValidator{
 		issuer:              cfg.Issuer,
 		audience:            cfg.Audience,
+		allowAnyAudience:    cfg.AllowAnyAudience,
 		ks:                  ks,
 		ResourceMetadataURL: cfg.ResourceMetadataURL,
 		RequiredScopes:      cfg.RequiredScopes,
@@ -228,8 +240,12 @@ func NewJWTValidator(cfg JWTConfig) *JWTValidator {
 // Validate implements mcpcore.AuthValidator.
 // Extracts the Bearer token, validates signature/issuer/audience/expiry via oneauth,
 // checks required scopes, and stores the parsed claims for Claims(r) to return.
+// Returns a 500 if the config has no Audience and no AllowAnyAudience.
 func (v *JWTValidator) Validate(r *http.Request) error {
 	v.claims.forget(r)
+	if v.audience == "" && !v.allowAnyAudience {
+		return errNoAudience
+	}
 	ctx := r.Context()
 
 	// Stamp the auth method on the active dispatch span before any
