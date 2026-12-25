@@ -69,6 +69,8 @@ func serve() {
 		"also declare top-level capabilities.events, for ChatGPT (events.Config.ChatGPTCompat)")
 	flag.StringVar(&webhookSigningKey, "webhook-signing-key", "",
 		"sign deliveries with this whsk_ ed25519 key, or \"ephemeral\" for a fresh one, and publish it on the Server Card (#1437, #1738)")
+	flag.StringVar(&conformanceCA, "conformance-ca", "",
+		"trust this PEM CA for webhook callbacks on top of the system roots, and read receivers' well-known documents (see conformance_ca.go)")
 	tel := common.RegisterTelemetryFlags(flag.CommandLine)
 	wire := common.RegisterWireFlags(flag.CommandLine)
 	// FilterArgs STRIPS the flags listed here. Strip only the --serve
@@ -237,6 +239,11 @@ func buildServerWith(addr string, tp core.TracerProvider, conformanceEvents bool
 	if opt := signingKeyOption(); opt != nil {
 		webhookOpts = append(webhookOpts, opt)
 	}
+	caOpts, err := conformanceCAOptions()
+	if err != nil {
+		log.Fatalf("--conformance-ca: %v", err)
+	}
+	webhookOpts = append(webhookOpts, caOpts...)
 	webhooks := events.NewWebhookRegistry(webhookOpts...)
 	idx := events.NewSubscriptionIndex()
 	quota := events.NewQuota(events.WithMaxSubscriptionsPerPrincipal(quotaEventName, quotaCap))
