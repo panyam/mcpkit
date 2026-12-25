@@ -9,8 +9,8 @@ replace (
 
 require (
 	github.com/panyam/eventkit v0.0.2
-	github.com/panyam/mcpkit v0.8.40
-	github.com/panyam/mcpkit/experimental/ext/events v0.8.40
+	github.com/panyam/mcpkit v0.9.0
+	github.com/panyam/mcpkit/experimental/ext/events v0.9.0
 	github.com/stretchr/testify v1.12.1
 )
 

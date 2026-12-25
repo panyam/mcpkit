@@ -7,6 +7,47 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.9.0] - 2026-12-24
+
+This minor makes `Audience` required in both token validators. **Set `Audience` before you upgrade if
+you use `NewJWTValidator` or `NewIntrospectionValidator`.** Without it, your server now refuses every
+request.
+
+### Breaking
+
+- **ext/auth: a validator with no `Audience` refuses every request** (PR 1829, issue 1828). The
+  response is a 500, and its message says what to set. Until v0.8.40, an empty `Audience` skipped the
+  check, so the server accepted tokens issued for other APIs. To migrate:
+
+  1. Set `Audience` to your server's URL, or to the identifier that your authorization server puts in
+     `aud`:
+
+     ```go
+     auth.NewJWTValidator(auth.JWTConfig{
+     	JWKSURL:  "https://auth.example.com/.well-known/jwks.json",
+     	Issuer:   "https://auth.example.com",
+     	Audience: "https://mcp.example.com",
+     })
+     ```
+
+  2. Check that your tokens have that audience. Keycloak needs an audience mapper on each client.
+  3. If your authorization server can't add one, set `AllowAnyAudience: true`. That restores the old
+     behavior, so your server accepts any valid token from the issuer.
+
+  If your server already sets `Audience`, change nothing. `Issuer` is still optional.
+
+### Added
+
+- ext/auth: `JWTConfig` and `IntrospectionConfig` have `AllowAnyAudience` (PR 1829).
+
+### Changed
+
+- examples: the fine-grained-auth demo issues tokens for its own server and checks their audience
+  (PR 1829).
+- examples: tokens from the demo Keycloak's webhook client have a subject (PR 1827).
+
+Full notes: [docs/releases/v0.9.0.md](docs/releases/v0.9.0.md)
+
 ## [v0.8.40] - 2026-12-24
 
 This patch lets `IntrospectionValidator` check who a token was issued for. **Set the new `Audience`
