@@ -13,7 +13,7 @@ Maintained by /checkpoint: one thread per branch, pruned when the branch merges.
 - Events (SEP-3415 Final): Upstream conformance 521 is re-pinned to the ext-events Beta page and waits on Luca's re-review. In 541, the reconnect row's 3x rewrite (#1736) waits on KK's PR for `heartbeatMs` on the mock's `active`. The new client rows are conformance#636.
 - `origin/deps/sweep-2026-12` holds one minor-sweep commit (2026-12-01), with no PR, and supersedes `deps/sweep-2026-11`. Open a PR for it, or redo the sweep on main.
 - eventkit: chakra's step (panyam/chakra#683) needs mcpkit v0.8.39 or later, and it's parked on its own trigger.
-- Advisories GHSA-xq7g-mxr8-g33m and GHSA-3w85-hg4c-9j9c are published and had no CVE on 2026-12-24. Check that a CVE was requested for each. The second has no CVSS score.
+- Advisories GHSA-xq7g-mxr8-g33m and GHSA-3w85-hg4c-9j9c, and slyds' GHSA-cqw2-83xf-89f3, are published. CVEs were requested for all three by 2026-12-24. If one has no CVE or question from GitHub by early January, check on its page that the request went in. Once the numbers arrive, add them to the release notes for mcpkit v0.8.39 and v0.8.40 and slyds v0.4.0.
 - This run: merged PR #1829 (validators require `Audience`, closes #1828) and released v0.9.0 (2026-12-24). Dropped the finished protogen, #1802 and #1804 notes.
 
 ## Across threads
