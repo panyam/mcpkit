@@ -2,6 +2,7 @@ package client_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -144,6 +145,58 @@ func TestGroup_CloseReleasesConnections(t *testing.T) {
 	case <-done:
 	case <-time.After(10 * time.Second):
 		t.Fatal("httptest.Server.Close blocked — Group.Close leaked a connection")
+	}
+}
+
+// A server that never answers the first POST must not hold Group.Close
+// open. Check that the server also sees the request end.
+func TestGroup_CloseCancelsHTTPHandshake(t *testing.T) {
+	for _, mode := range []client.ClientMode{client.ClientModeLegacyOnly, client.ClientModeAdaptive, client.ClientModeStateless} {
+		t.Run(mode.String(), func(t *testing.T) {
+			started := make(chan struct{})
+			cancelled := make(chan struct{})
+			release := make(chan struct{})
+			var seen atomic.Bool
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if seen.Swap(true) {
+					t.Errorf("unexpected request during shutdown: %s", r.Header.Get("Mcp-Method"))
+					return
+				}
+				// Read the body so the server can observe a disconnect.
+				_, _ = io.Copy(io.Discard, r.Body)
+				close(started)
+				select {
+				case <-r.Context().Done():
+					close(cancelled)
+				case <-release:
+					w.WriteHeader(http.StatusServiceUnavailable)
+				}
+			}))
+			defer ts.Close()
+			g := client.NewGroup()
+			g.Add("a", client.NewClient(ts.URL+"/mcp", ci, client.WithClientMode(mode)), true)
+			g.Start(context.Background())
+			defer g.Close()
+			defer close(release) // unblock the handler even on failure
+
+			select {
+			case <-started:
+			case <-time.After(5 * time.Second):
+				t.Fatal("handshake did not reach the server")
+			}
+			done := make(chan struct{})
+			go func() { g.Close(); close(done) }()
+			select {
+			case <-done:
+			case <-time.After(time.Second):
+				t.Fatal("Group.Close blocked on the handshake")
+			}
+			select {
+			case <-cancelled:
+			case <-time.After(time.Second):
+				t.Fatal("handshake request still in flight after Group.Close")
+			}
+		})
 	}
 }
 
