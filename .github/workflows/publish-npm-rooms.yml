@@ -64,7 +64,7 @@ jobs:
 
   publish:
     needs: test
-    uses: panyam/ci-actions/.github/workflows/npm-publish.yml@v0.6.3
+    uses: panyam/ci-actions/.github/workflows/npm-publish.yml@v0.7.0
     with:
       working-directory: experimental/ext/rooms/ts
       package-manager: pnpm
