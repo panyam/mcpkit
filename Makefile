@@ -473,7 +473,7 @@ tag-push: ## Tag and push in one step (usage: make tag-push V=v0.0.11)
 # the next patch version without a GitHub release; `dagbump publish` makes the release later.
 # The flags are in dagbump's README, "Staged releases".
 tag-next:
-	go run github.com/panyam/devloop/cmd/dagbump@v0.8.4 release --next-patch --no-github-release --allow-lagging --branch $(LOCAL_CI_BRANCH)
+	go run github.com/panyam/devloop/cmd/dagbump@v0.9.14 release --next-patch --no-github-release --allow-lagging --branch $(LOCAL_CI_BRANCH)
 
 # ---------------------------------------------------------------------------
 # Agent SDK release (STAGED, not part of a protocol release, not run today)
