@@ -5,7 +5,7 @@ go 1.26.11
 replace github.com/panyam/mcpkit => ../../..
 
 require (
-	github.com/panyam/mcpkit v0.9.3
+	github.com/panyam/mcpkit v0.9.4
 	github.com/stretchr/testify v1.12.1
 )
 
