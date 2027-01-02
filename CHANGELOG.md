@@ -7,6 +7,21 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Each release also has a fuller write-up under [`docs/releases/`](docs/releases/).
 Releases before 0.3.0 were tag-only and are not back-filled here.
 
+## [v0.9.4] - 2027-01-02
+
+## Merged
+
+- #1845 make: tag main with dagbump v0.9.14
+- #1844 conformance: record testconf-scope-challenge at conformance PR 481 head d571088
+- #1832 events: trust a private webhook CA, and run testconf-events over https
+- #1830 Update hono to 4.13.26 in examples/tasks
+
+## Commits
+
+- events-client: pass context.eventArguments through the conformance driver (cc77c6b1)
+
+Full notes: [docs/releases/v0.9.4.md](docs/releases/v0.9.4.md)
+
 ## [v0.9.0] - 2026-12-24
 
 This minor makes `Audience` required in both token validators. **Set `Audience` before you upgrade if
