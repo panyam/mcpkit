@@ -93,7 +93,7 @@ testconf-skills: ## Run SEP-2640 skills conformance — gating. Drives examples/
 testconf-events: ## Run MCP Events conformance — informational (exit 0 regardless of check results). Drives examples/events/kitchen-sink via the fork's scenario runner. Scores against MCP Events, SEP-3415 (check IDs sep-3415-*), with rows still quoting the design sketch until re-extracted (mcpkit#1502).
 	@bash $(CONFORMANCE_DIR)/scripts/conf-events.sh
 
-testconf-events-client: ## Run MCP Events client conformance — informational (exit 0 regardless of check results). Drives the Go events client SDK through the four events-client-* scenarios (conformance PR 541) via its conformance-client driver.
+testconf-events-client: ## Run MCP Events client conformance — informational (exit 0 regardless of check results). Drives the Go events client SDK through the five events-client-* scenarios (conformance PR 541) via its conformance-client driver.
 	@bash $(CONFORMANCE_DIR)/scripts/conf-events-client.sh
 
 testconf-agents: ## Run agent discovery conformance (agents-wg#22), informational (exit 0 regardless of check results). Drives examples/agents/discovery --conformance-agents via the fork's scenario runner. Check IDs carry the sep-9998 placeholder until the SEP is numbered.

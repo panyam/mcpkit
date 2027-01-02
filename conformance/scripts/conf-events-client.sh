@@ -40,7 +40,7 @@ echo "Driver ${DRIVER}, scratch dir $OUT"
 # honest. The runner skips extension scenarios when given a spec version
 # unless --force is passed, and --spec-version is what sets
 # MCP_CONFORMANCE_PROTOCOL_VERSION for the driver.
-SCENARIOS="events-client-poll events-client-push events-client-webhook events-client-no-extension"
+SCENARIOS="events-client-poll events-client-push events-client-webhook events-client-no-extension events-client-mcp-param"
 VERSIONS="2026-07-28 2025-11-25"
 for V in ${VERSIONS}; do
     for S in ${SCENARIOS}; do

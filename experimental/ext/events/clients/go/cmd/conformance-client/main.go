@@ -99,6 +99,7 @@ func main() {
 		log.Fatalf("events/list: %v", err)
 	}
 
+	args := eventArguments()
 	var receiverURL string
 	for _, d := range defs {
 		if len(d.Delivery) == 0 {
@@ -106,7 +107,7 @@ func main() {
 		}
 		switch d.Delivery[0] {
 		case "push":
-			stream, err := eventsclient.Stream(ctx, c, eventsclient.StreamOptions{EventName: d.Name, Heartbeat: suggestedHeartbeat()})
+			stream, err := eventsclient.Stream(ctx, c, eventsclient.StreamOptions{EventName: d.Name, Arguments: args[d.Name], Heartbeat: suggestedHeartbeat()})
 			if err != nil {
 				log.Printf("events/stream %s: %v", d.Name, err)
 				continue
@@ -119,6 +120,7 @@ func main() {
 			sub, err := eventsclient.Subscribe(ctx, c, eventsclient.SubscribeOptions{
 				EventName:   d.Name,
 				CallbackURL: receiverURL,
+				Arguments:   args[d.Name],
 			})
 			if err != nil {
 				log.Printf("events/subscribe %s: %v", d.Name, err)
@@ -128,6 +130,7 @@ func main() {
 		case "poll":
 			poll, err := eventsclient.Poll(ctx, c, eventsclient.PollOptions{
 				EventName: d.Name,
+				Arguments: args[d.Name],
 			})
 			if err != nil {
 				log.Printf("events/poll %s: %v", d.Name, err)
@@ -164,6 +167,18 @@ func suggestedHeartbeat() time.Duration {
 	}
 	_ = json.Unmarshal([]byte(os.Getenv("MCP_CONFORMANCE_CONTEXT")), &ctx)
 	return time.Duration(ctx.HeartbeatMs) * time.Millisecond
+}
+
+// eventArguments is context.eventArguments from MCP_CONFORMANCE_CONTEXT: the
+// arguments to subscribe with, keyed by event type name. The
+// events-client-mcp-param scenario uses it to grade the Mcp-Param headers the
+// SDK derives from them. A type with no entry subscribes with no arguments.
+func eventArguments() map[string]map[string]any {
+	var ctx struct {
+		EventArguments map[string]map[string]any `json:"eventArguments"`
+	}
+	_ = json.Unmarshal([]byte(os.Getenv("MCP_CONFORMANCE_CONTEXT")), &ctx)
+	return ctx.EventArguments
 }
 
 // startReceiver serves a callback that accepts every delivery. The webhook
