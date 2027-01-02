@@ -622,11 +622,11 @@ func (c *Client) Connect(ctx context.Context) error {
 	// Fast path: nothing to wait on, so run the handshake inline and avoid
 	// the goroutine entirely (this is the common Background-ctx HTTP case).
 	if timeout <= 0 && ctx.Done() == nil {
-		return c.doConnect()
+		return c.doConnect(ctx)
 	}
 
 	done := make(chan error, 1)
-	safeGo("client.connect", func() { done <- c.doConnect() })
+	safeGo("client.connect", func() { done <- c.doConnect(ctx) })
 
 	var timeoutCh <-chan time.Time
 	if timeout > 0 {
@@ -635,10 +635,8 @@ func (c *Client) Connect(ctx context.Context) error {
 		timeoutCh = t.C
 	}
 
-	// doConnect performs blocking transport I/O and cannot itself be
-	// interrupted, so an abandoned handshake finishes in the background and
-	// its result is discarded (done is buffered). Same trade-off the
-	// pre-existing WithConnectTimeout path already made.
+	// Handshake requests use ctx, but a transport may still block in
+	// connect(). Keep the wait bounded even for those transports.
 	select {
 	case err := <-done:
 		return err
@@ -669,7 +667,7 @@ func isCommandOrStdioAdapter(t clientTransport) bool {
 }
 
 // doConnect performs the actual transport connection and MCP handshake.
-func (c *Client) doConnect() error {
+func (c *Client) doConnect(ctx context.Context) error {
 	// Create transport (skip if already set, e.g., by WithInMemoryServer).
 	// c.transport is guarded by c.mu because a concurrent Close() may read it
 	// while this connect runs on another goroutine (Group's async connect). The
@@ -764,7 +762,7 @@ func (c *Client) doConnect() error {
 		// server failed or needing login rather than ready. Before, every
 		// probe error was dropped and an unreachable server showed as ready
 		// until its first real call (chakra#112).
-		dr, fallback, err := c.adaptiveProbe()
+		dr, fallback, err := c.adaptiveProbe(ctx)
 		switch {
 		case err == nil && !fallback:
 			c.ServerInfo = dr.ServerInfo
@@ -777,7 +775,7 @@ func (c *Client) doConnect() error {
 		return nil
 	}
 	if c.mode == ClientModeAdaptive {
-		dr, fallback, err := c.adaptiveProbe()
+		dr, fallback, err := c.adaptiveProbe(ctx)
 		if err != nil {
 			return fmt.Errorf("adaptive probe failed: %w", err)
 		}
@@ -796,11 +794,11 @@ func (c *Client) doConnect() error {
 	caps := c.clientCapabilities()
 
 	// Initialize handshake
-	resp, err := c.rawCall("initialize", initializeParams{
+	resp, err := c.rawCallWithContext("initialize", initializeParams{
 		ProtocolVersion: "2025-11-25",
 		Capabilities:    caps,
 		ClientInfo:      c.info,
-	})
+	}, NewCallContext(ctx))
 	if err != nil {
 		return fmt.Errorf("initialize failed: %w", err)
 	}
@@ -1969,10 +1967,11 @@ func (c *Client) doRawCall(method string, params any, cc *CallContext) (*rpcResp
 //
 // Not sent for initialize, which the spec says a client MUST NOT cancel, or
 // on the SEP-2575 stateless wire, which removed notifications/cancelled and
-// cancels by closing the request's connection instead. Sent from its own
+// cancels by closing the request's connection instead. This includes
+// server/discover before the probe has selected a wire. Sent from its own
 // goroutine because the caller has already been told its context ended.
 func (c *Client) sendCancelled(ctx context.Context, method string, id int) {
-	if method == "initialize" || c.useStatelessWire {
+	if method == "initialize" || method == "server/discover" || c.useStatelessWire {
 		return
 	}
 	reason := context.Cause(ctx).Error()

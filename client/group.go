@@ -228,7 +228,7 @@ func (g *Group) run(m *groupMember) {
 			return
 		}
 		g.set(m, StateConnecting, nil)
-		err := m.client.Connect(context.Background())
+		err := m.client.Connect(g.ctx)
 		// If the group is closing, a Connect that just succeeded left an open
 		// connection that Close's earlier client.Close could not see (it raced
 		// this in-flight Connect). Close it here so it doesn't leak past Close.
@@ -436,8 +436,8 @@ func (g *Group) Close() error {
 	}
 	g.mu.Unlock()
 
-	// Close the clients to abort any in-flight Connect (which takes no context),
-	// then wait for the goroutines to observe cancellation and exit.
+	// Close the clients to release established sessions, then wait for
+	// the connect loops to observe cancellation and exit.
 	var firstErr error
 	for _, m := range members {
 		if err := m.client.Close(); err != nil && firstErr == nil {

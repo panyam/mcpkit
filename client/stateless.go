@@ -56,7 +56,7 @@ import (
 // connection, a 401 or a 5xx, means it isn't.
 var errDiscoverRejected = errors.New("server/discover failed")
 
-func (c *Client) adaptiveProbe() (result *DiscoverResult, fallback bool, err error) {
+func (c *Client) adaptiveProbe(ctx context.Context) (result *DiscoverResult, fallback bool, err error) {
 	params := map[string]any{
 		"_meta": c.buildRequestMeta(),
 	}
@@ -66,7 +66,7 @@ func (c *Client) adaptiveProbe() (result *DiscoverResult, fallback bool, err err
 	// the header explicitly, matching _meta.protocolVersion, so strict
 	// stateless-only servers classify instead of 400ing the probe.
 	cc := &CallContext{
-		Context: context.Background(),
+		Context: ctx,
 		Headers: map[string]string{
 			core.HTTPProtocolVersionHeader: c.getNegotiatedVersion(),
 		},
@@ -185,7 +185,7 @@ func (e *UnsupportedDiscoverError) Error() string {
 // adaptiveProbe; Connect's ClientModeAdaptive path continues to call
 // adaptiveProbe directly for the boolean fallback signal.
 func (c *Client) Discover() (*DiscoverResult, error) {
-	dr, fallback, err := c.adaptiveProbe()
+	dr, fallback, err := c.adaptiveProbe(context.Background())
 	if err != nil {
 		return nil, err
 	}
