@@ -40,7 +40,7 @@ suites:
       path_var: MCPCONFORMANCE_SCOPE_CHALLENGE_PATH
       default_path: ../conf-481
     note: >-
-      17 pass / 0 fail / 0 warn / 0 skip as of 2026-09-03 against ccb0744
+      17 pass / 0 fail / 0 warn / 0 skip as of 2027-01-01 against d571088
       (hand-recorded from the target's own summary line, so re-run
       testconf-scope-challenge before trusting it). Tracks an unmerged upstream
       PR, so a red run means the fixture contract moved rather than mcpkit
